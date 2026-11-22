@@ -1,7 +1,7 @@
 {
   "name": "requirements-board",
   "private": true,
-  "version": "1.12.1",
+  "version": "1.26.1",
   "type": "module",
   "engines": {
     "node": ">=22.18.0"
@@ -11,7 +11,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "verify": "tsc -b && vitest run && node scripts/check.ts",
+    "verify": "tsc -b && vitest run && node scripts/check.ts && node --test \"agent/**/*.test.mjs\"",
     "test:e2e": "playwright test",
     "check": "node scripts/check.ts",
     "export:csv": "node scripts/export-csv.ts",
