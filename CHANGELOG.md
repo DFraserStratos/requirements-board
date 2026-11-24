@@ -2,6 +2,31 @@
 
 Bump `version` in `package.json` and add an entry here before each kit export.
 
+## 1.29.0 · 2026-11-25
+
+- **Share a read-only snapshot.** New `npm run snapshot -- --out "<folder>"` writes the board as static files to host for people outside the team (GitHub Pages, Cloudflare Pages, any web server, best behind a sign-in): the board built in a new snapshot mode (`vite build --mode snapshot`, relative paths), the catalogue as `catalogue.json` (taken from disk, with the commit, whether it had uncommitted changes, the board version and the date), every screenshot, every artifact file under its ID with its extension, and host files (`.nojekyll`, Cloudflare `_headers`). It refuses the board's folder, one inside it or holding it, and any folder with files that no earlier snapshot made; a failed run leaves an earlier snapshot as it was.
+- **Snapshots read only.** No editing, deleting, retiring, status changes, new cards or questions, drags, tidying, lane edits, Settings, History or Diff review; every store write is refused as well. The masthead says "Snapshot · <date>", and the About page becomes a reader's guide.
+- **Readers respond.** In a snapshot, a reader answers outstanding items, comments on cards and artifacts (on the highlighted spot shown), and suggests edits to a card's title, description and acceptance criteria. Responses are kept in the browser (per project, so a newer snapshot keeps them) and listed under **Your responses** in the masthead, which downloads them, with the reader's name, as one Markdown file citing each record's ID (edits as Was / Suggested, plus the same data as JSON). `update-requirements` reads that file as evidence.
+- **Artifact file URLs carry the file** (`artifactFileUrl(id, fileRev, file)`), so a snapshot's keep their extension.
+- New Playwright project `snapshot` (BOARD_PORT + 1, `BOARD_E2E_SNAPSHOT_PORT` moves it): a snapshot of the fixture catalogue served by `vite preview`.
+
+## 1.28.0 · 2026-11-24
+
+- **A finished plan is continued, not remade.** update-build-plan's Stage 0 no longer proposes a fresh plan because every phase is built: it updates, grading only the changed items and appending new phases. A fresh plan is now only on request or when more than about 60% of in-scope items changed; with no plan at all, the skill asks whether to seed one or grade everything.
+- **Seed an empty plan.** New `plan-init.mjs --at <ref> [--first <NN>]` writes a plan with no gap analysis and no phases: `plan.json` at the commit, an empty `gaps.json` marked `"seeded"`, `units.json`, `status.json` ("No phase planned."), stubs for the data-model delta and `GAP-ANALYSIS.md`, and `ROADMAP.md` and `README.md` when absent, then renders `index.html`. `--first` sets the config's `firstPhase`. It refuses, writing nothing, when the plan's data files exist (`--force` overwrites them; `ROADMAP.md` and `README.md` never). plan-state, regrade-ids, build-index and the coverage check run cleanly on the result (tested).
+- **Seeded and missing gap analyses merge.** `assemble-gaps.mjs --merge` merges onto nothing when there is no `gaps.json` yet (and says so). On a seeded plan, items never graded since the seed are left out as `notGradedSinceSeed`, not reported as problems, and the seed is carried forward.
+- **New phases are numbered by rule, checked in code.** The outline workflow names the next number (above the highest phase in the plan, or config `firstPhase` when it has none) and fails coverage on a new phase that breaks it: a lower number, a letter suffix beside a built phase, or a new owner-added track.
+- **No stranded gaps.** Given the re-graded ids (new `regraded` argument), the outline's coverage check fails on one that is still a gap but sits only on built phases, until it moves to an unbuilt phase or is parked. A critic's revision that breaks coverage now gets one final fix.
+- **Missing analysis files are made, not assumed.** plan-state prints `analysis.missingMaps` and `analysis.deltaMissing`; the gap-analysis workflow takes them, making missing code maps even with `reuseMaps`, and running the data-model delta fresh when its file is missing.
+- **Archived plans are skipped.** A `plan.config.json` with `"archived": true` is no longer discovered, so closing a plan and starting another does not leave the tools seeing two configs; `--plan` still reads it.
+
+## 1.27.0 · 2026-11-23
+
+- **Capture presets browser storage.** A capture app in `board.config.json` can name `localStorage` keys
+  that every fresh context starts with: set on each page load unless the key is already there, so a shot
+  never opens on a sign-in screen or a first-run card its recipe did not ask for, and a step that signs
+  out or dismisses something keeps its own value. `shared/config.ts` checks the values are strings.
+
 ## 1.26.1 · 2026-11-20
 
 Closes the board-fixes programme (164 review findings; `docs/board-fixes/review/CLOSING-REVIEW.md` in the
