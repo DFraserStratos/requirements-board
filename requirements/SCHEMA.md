@@ -370,7 +370,10 @@ Written by the board; safe to hand-edit while it is closed.
   "lanes": [
     "MVP",
     "Phase 2"
-  ]
+  ],
+  "laneColours": {
+    "Phase 2": "peach"
+  }
 }
 ```
 
@@ -384,6 +387,14 @@ the board refuses a lane change that would add such a problem, never a card move
 removing a named lane rewrites the `swimlane` of every story in it in the same change. Renaming a
 lane onto another lane's name (case aside, the first lane's included) merges the two: its stories take
 that lane's exact name (or none, for the first lane) and the old name leaves the list, in one change.
+
+`laneColours` (omitted until a lane's colour is picked): the paper stock picked for a lane on the
+board, by lane name (the first lane by its name): one of `sky`, `green`, `lilac`, `aqua`, `stone`,
+`chalk`, `buff`, `pink`, `mint`, `peach`, `periwinkle` or `sand`. A lane not listed takes the stock
+for its position (sky, green, lilac, aqua, stone, chalk, buff, pink, then round again). A picked
+colour follows its lane through a rename and goes when the lane is merged or removed; an entry for a
+lane the board does not have, or a value that is not a stock, is dropped by the next save (`check`
+reports the latter).
 
 ## Board config file (`board.config.json`)
 

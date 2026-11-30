@@ -2,6 +2,35 @@
 
 Bump `version` in `package.json` and add an entry here before each kit export.
 
+## 1.31.0 · 2026-11-30
+
+- **Pick a lane's colour.** Press a lane header's swatch (or **Colour** in the lane's menu) to pick its paper stock: **Default**, named with the stock its place gives it, or any of twelve stocks, the eight defaults plus mint, peach, periwinkle and sand, which are only ever picked. A pick saves at once to `laneColours` in `board-layout.json` (by lane name, the first lane's by its name; `PUT /api/layout` takes it as a patch, null back to Default, with no `lanesRev`), follows the lane through a rename and goes with a merge or a removal. A value that is not a stock is refused, or, in the file, reported and dropped by the next save.
+- **Named stocks.** The stock tokens are `--stock-<name>` and `--stock-<name>-mark` (were `--stock-0` to `--stock-7`), listed in the new `shared/laneStocks.ts`; `LaneBand.stock` is the stock's name.
+
+## 1.30.0 · 2026-11-30
+
+- **Lanes on paper stocks.** Each Mapped lane's band is printed on its own pale stock (`--stock-0` to `--stock-7` in `styles.css`), by position, cycling after eight: sky, green, lilac, aqua, stone, chalk, then buff and pink, which read as warnings and so come last. A "not a lane" band stays plain paper. The lane header carries a swatch of its stock, and the minimap and the About page's swimlane list show the stocks too. `LaneBand` gains `stock`.
+- **Sticky lane headers.** Once a lane's top scrolls above the board, its header rides just under the toolbar on a white tag until the lane's foot pushes it off (`stickyHeaderTop`), so the lane you are in is always named.
+
+## 1.29.3 · 2026-11-29
+
+- **Highlight groups.** A capture state's `highlight` may list groups, one red box each: `[["a"], ["b", "c"]]` (a plain string entry beside lists is a group of one). A flat list of selectors is still one box round them all, so existing recipes are unchanged.
+- **Boxes stop at the panel edge.** Each matched element is measured clipped to the panels that clip it (overflow not visible, on its containing-block chain), so a row in a table that scrolls sideways no longer runs over the rail beside it; a `display: contents` match takes its children's box; a selector whose every match is hidden by its panel fails.
+- **Every target is checked, with room for the box.** The runner brings a group into the frame (centring the first target, then the union) when any target, not only the first, is cut off by its scrolling panel or under sticky chrome, or when the box has no room for its pad at the screen edge; a target still cut off or covered after that fails the recipe ("a target is cut off by its scrolling panel or sits under sticky chrome"). The failure names why (the panel that cuts it, or the sticky or fixed layer over it). A target's own sticky header, and a full-screen scrim behind an open drawer or dialog, do not count as covering it.
+- **Tighter pads where they collide.** A box round table or grid rows gets a 2px vertical pad, and one round small text (under 32px tall) a smaller pad, so the stroke stops striking through neighbouring lines.
+- **Warnings.** A shot is still taken, but a `!` line names a box that probably points at nothing in particular: targets more than 48px apart, a mostly empty union, a selector with more than six matches, a box over 60% of the screen, matches left out because their panel scrolled them away, or a state with no highlight and no `noHighlightReason` (state or recipe).
+- **The pointer is parked.** On desktop apps the mouse moves to the top left before the highlight, so the last clicked control is not drawn in its hover style, unless the last pointer step was a `hover`.
+- **Check: images in another item's folder.** `npm run check` warns when a card lists an image under another item's `assets/<ID>/` folder, which that card's capture recipe never refreshes.
+
+## 1.29.2 · 2026-11-29
+
+- **Highlights never clamp silently.** When a capture highlight's union runs past the screen, or its first target is cut off by its scrolling panel or sits under a sticky header or a pinned footer, the runner centres the first target and measures again; a union still off screen fails the recipe ("the union is larger than or outside the screen; scroll, split the state or narrow the selectors") instead of drawing a box clamped to the screen edge. Shots already inside the screen and clear of sticky chrome are unchanged.
+- **`scroll` clears sticky chrome and scrolls sideways.** A `scroll` step without `by` centres its element when, after the usual scroll into view, an edge is still cut off or covered by a sticky or pinned layer. New `x` scrolls inside the element to the right (`{ "scroll": sel, "x": 400 }`), for the far columns of a wide table.
+
+## 1.29.1 · 2026-11-26
+
+- **A click step can wait longer.** A capture recipe's `click` step takes an optional `timeout` in milliseconds (default 6000), for a button the app is slow to finish (a payables run at practice scale).
+
 ## 1.29.0 · 2026-11-25
 
 - **Share a read-only snapshot.** New `npm run snapshot -- --out "<folder>"` writes the board as static files to host for people outside the team (GitHub Pages, Cloudflare Pages, any web server, best behind a sign-in): the board built in a new snapshot mode (`vite build --mode snapshot`, relative paths), the catalogue as `catalogue.json` (taken from disk, with the commit, whether it had uncommitted changes, the board version and the date), every screenshot, every artifact file under its ID with its extension, and host files (`.nojekyll`, Cloudflare `_headers`). It refuses the board's folder, one inside it or holding it, and any folder with files that no earlier snapshot made; a failed run leaves an earlier snapshot as it was.

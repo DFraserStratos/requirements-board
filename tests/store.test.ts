@@ -317,6 +317,56 @@ describe('renaming or removing a lane is one write (R-56)', () => {
   })
 })
 
+describe('lane colours', () => {
+  beforeEach(() => {
+    changeLane.mockReset()
+    putLayout.mockReset()
+    useCatalogue.setState({
+      items: { 'US-01.1.1': { data: item({ id: 'US-01.1.1', parent: 'FT-01.1', order: 1, swimlane: 'MVP' }), rev: 'r1' } },
+      layout: { positions: {}, lanes: ['MVP', 'Later'], lanesRev: 'L1', laneColours: { MVP: 'mint' } },
+      moveError: undefined,
+    })
+  })
+
+  it('a pick shows at once, sends only the colour, and takes the saved colours back', async () => {
+    let done!: (l: Layout) => void
+    putLayout.mockImplementationOnce(() => new Promise((r) => (done = r)))
+    const saving = s().setLaneColour('Later', 'peach')
+    expect(s().layout.laneColours).toEqual({ MVP: 'mint', Later: 'peach' })
+    expect(putLayout).toHaveBeenCalledWith({ laneColours: { Later: 'peach' } })
+    done({ positions: {}, lanes: ['MVP', 'Later'], lanesRev: 'L1', laneColours: { MVP: 'mint', Later: 'peach' } })
+    expect(await saving).toBe(true)
+    expect(s().layout.laneColours).toEqual({ MVP: 'mint', Later: 'peach' })
+  })
+
+  it('Default clears the pick; a refused save puts the colour back and says why', async () => {
+    putLayout.mockRejectedValueOnce(new Error('offline'))
+    expect(await s().setLaneColour('MVP', null)).toBe(false)
+    expect(s().layout.laneColours).toEqual({ MVP: 'mint' })
+    expect(s().moveError).toBe('Lane colour not saved: offline')
+    putLayout.mockResolvedValueOnce({ positions: {}, lanes: ['MVP', 'Later'], lanesRev: 'L1' })
+    expect(await s().setLaneColour('MVP', null)).toBe(true)
+    expect(s().layout.laneColours).toBeUndefined()
+  })
+
+  it('a colour picked in another tab arrives with the layout', () => {
+    deliver({ kind: 'layout', layout: { positions: {}, lanes: ['MVP', 'Later'], lanesRev: 'L1', laneColours: { Later: 'sand' } } })
+    expect(s().layout.laneColours).toEqual({ Later: 'sand' })
+  })
+
+  it('a renamed lane takes its colour along at once; a removed one loses it', async () => {
+    let done!: (v: unknown) => void
+    changeLane.mockImplementationOnce(() => new Promise((r) => (done = r)))
+    const renaming = s().renameLane('MVP', 'Now')
+    expect(s().layout.laneColours).toEqual({ Now: 'mint' })
+    done({ records: [], layout: { positions: {}, lanes: ['Now', 'Later'], lanesRev: 'L2', laneColours: { Now: 'mint' } } })
+    expect(await renaming).toBe(true)
+    changeLane.mockRejectedValueOnce(new Error('offline'))
+    expect(await s().deleteLane('Now')).toBe(false)
+    expect(s().layout.laneColours).toEqual({ Now: 'mint' })
+  })
+})
+
 describe('the saved status filter (R-46)', () => {
   const SIX = [
     { code: 1, label: 'Proposed', role: 'default' },

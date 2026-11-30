@@ -119,7 +119,7 @@ export const api = {
    * Positions are a patch (null puts a card back in its story-map place) and never refused for the lane list;
    * lanes, when sent, replace the list. With `lanesRev`, a lane list changed on disk since is a 409.
    */
-  putLayout: (patch: { positions?: Record<string, { x: number; y: number } | null>; lanes?: string[]; firstLane?: string | null; lanesRev?: string }) => call<Layout>('PUT', '/api/layout', patch),
+  putLayout: (patch: { positions?: Record<string, { x: number; y: number } | null>; lanes?: string[]; firstLane?: string | null; lanesRev?: string; laneColours?: Record<string, string | null> }) => call<Layout>('PUT', '/api/layout', patch),
   /**
    * Renames or removes a named lane and rewrites the swimlane of every story in it, all or nothing. `stories`
    * maps each story the client holds in that lane to its rev; a stale or unknown one is a 409 naming it.

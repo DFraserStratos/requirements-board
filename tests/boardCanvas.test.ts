@@ -9,7 +9,7 @@ import { retiredTest } from '../shared/statuses.ts'
 import type { Item, Rev } from '../shared/types.ts'
 import { autoLayout, CARD, type Placement } from '../src/board/autoLayout.ts'
 import { buildNodes, countDescendants, isShown, type GraphInput } from '../src/board/graph.ts'
-import { dragHold, dragLayout, dropTarget, mappedLayout, stackKey, type MappedLayout, type MappedOptions } from '../src/board/mappedLayout.ts'
+import { dragHold, dragLayout, dropTarget, mappedLayout, stackKey, stickyHeaderTop, type MappedLayout, type MappedOptions } from '../src/board/mappedLayout.ts'
 import { buildIndex, descendantsOf, type Index } from '../src/store.ts'
 import { item } from './fixtures.ts'
 
@@ -270,5 +270,40 @@ describe('a drop lands where the bar showed (R-86, R-113 merged)', () => {
     const t = dropAt(direct, 'US-01.0.1', middle(m, 'US-01.0.1'), opts)!
     expect(t).toMatchObject({ parent: 'EP-01', index: 0 })
     expect(planMove(direct, t, retired)).toEqual([])
+  })
+})
+
+describe('lane paper stocks and sticky headers', () => {
+  const cat = [
+    item({ id: 'EP-01', type: 'epic', order: 1 }),
+    item({ id: 'FT-01.1', type: 'feature', parent: 'EP-01' }),
+    item({ id: 'US-01.1.1', parent: 'FT-01.1' }),
+    item({ id: 'US-01.1.2', parent: 'FT-01.1', swimlane: 'Later' }),
+    item({ id: 'US-01.1.3', parent: 'FT-01.1', swimlane: 'Not a lane' }),
+  ]
+  const lanes = ['Soon', 'Later', 'B', 'C', 'D', 'E', 'F', 'G']
+
+  it('gives each lane the stock for its position, the first lane sky, cycling, and a "not a lane" band none', () => {
+    const m = mappedLayout(cat, { lanes })
+    expect(m.lanes.map((l) => [l.key, l.stock])).toEqual([
+      [null, 'sky'], ['Soon', 'green'], ['Later', 'lilac'], ['B', 'aqua'], ['C', 'stone'], ['D', 'chalk'], ['E', 'buff'], ['F', 'pink'], ['G', 'sky'], ['Not a lane', null],
+    ])
+  })
+
+  it('a picked colour wins over the position, by lane name (the first lane by its name); a "not a lane" band takes none', () => {
+    const m = mappedLayout(cat, { lanes, firstLane: 'Now', laneColours: { Now: 'peach', Later: 'mint', 'Not a lane': 'sand' } })
+    expect(m.lanes.find((l) => l.key === null)!.stock).toBe('peach')
+    expect(m.lanes.find((l) => l.key === 'Later')!.stock).toBe('mint')
+    expect(m.lanes.find((l) => l.key === 'Soon')!.stock).toBe('green')
+    expect(m.lanes.find((l) => l.key === 'Not a lane')!.stock).toBeNull()
+  })
+
+  it('keeps a header at its lane top until that scrolls away, then rides at the top until the lane ends', () => {
+    const band = { y: 1000, h: 600, head: 64 }
+    expect(stickyHeaderTop(band, 900)).toBe(1000)
+    expect(stickyHeaderTop(band, 1200)).toBe(1200)
+    expect(stickyHeaderTop(band, 2000)).toBe(1000 + 600 - 64)
+    // A collapsed lane is its header alone: it never sticks.
+    expect(stickyHeaderTop({ y: 1000, h: 64, head: 64 }, 1200)).toBe(1000)
   })
 })

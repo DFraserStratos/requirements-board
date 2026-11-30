@@ -7,6 +7,7 @@
  * of the geometry a drag is hit-tested against (`dropTarget`).
  */
 import { canParent, laneOf, liveFirst, type Move, type RetiredTest } from '../../shared/move.ts'
+import { laneStock } from '../../shared/laneStocks.ts'
 import { UNASSIGNED_LANE, type Item } from '../../shared/types.ts'
 import { CARD, COL_GAP, COL_PITCH, EPIC_GAP, FEATURE_Y, ROW_GAP, STACK_GAP, type Placement } from './autoLayout.ts'
 
@@ -35,6 +36,20 @@ export interface LaneBand {
   unknown: boolean
   /** Stories drawn in the lane (hidden ones excluded). */
   count: number
+  /** The lane's paper stock (`shared/laneStocks.ts`): the one picked for it, else the one for its position (the
+   *  first lane 0, then each named lane); null for a "not a lane" band, which stays plain paper. */
+  stock: string | null
+}
+
+/** The screen gap a stuck lane header keeps below the board's top edge, clear of the toolbar. */
+export const STICKY_TOP = 60
+
+/**
+ * Where a lane's header sits, in flow units: at the top of its lane, or, once that has scrolled above
+ * `flowTop` (the flow y just under the toolbar), riding at `flowTop` until the lane's foot pushes it off.
+ */
+export function stickyHeaderTop(band: Pick<LaneBand, 'y' | 'h' | 'head'>, flowTop: number): number {
+  return Math.max(band.y, Math.min(flowTop, band.y + band.h - band.head))
 }
 
 export interface Column {
@@ -84,6 +99,8 @@ export interface MappedOptions {
   keepDirect?: ReadonlySet<string>
   /** Each lane's least body height, by `laneKey`: a drag holds the lanes at their height when it began (`dragHold`). */
   laneFloors?: ReadonlyMap<string, number>
+  /** Lane colours picked on the board, by lane name (`Layout.laneColours`). */
+  laneColours?: Readonly<Record<string, string>>
 }
 
 export const laneKey = (lane: string | null) => lane ?? ''
@@ -205,7 +222,10 @@ export function mappedLayout(items: Item[], opts: MappedOptions): MappedLayout {
       if (!collapsed && col.parent) out.adds.push({ parent: col.parent, swimlane: key, x: col.x, y: top + stackH + (stackH ? ADD_GAP : 0) })
     }
     const body = Math.max(collapsed ? (holdsOpen ? CARD.story.h + LANE_PAD : 0) : Math.max(tallest + ADD_GAP + ADD_H, CARD.story.h) + LANE_PAD, opts.laneFloors?.get(laneKey(key)) ?? 0)
-    out.lanes.push({ key, name: key ?? (opts.firstLane || UNASSIGNED_LANE), y, h: head + body, head, collapsed, unknown: unknown.includes(key as string), count })
+    const isUnknown = unknown.includes(key as string)
+    const name = key ?? (opts.firstLane || UNASSIGNED_LANE)
+    const stock = isUnknown ? null : laneStock(name, key === null ? 0 : opts.lanes.indexOf(key) + 1, opts.laneColours)
+    out.lanes.push({ key, name, y, h: head + body, head, collapsed, unknown: isUnknown, count, stock })
     y += head + body
   }
   out.height = y

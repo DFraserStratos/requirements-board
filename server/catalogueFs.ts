@@ -11,9 +11,10 @@ import { ParseError, lintArtifact, lintFrontmatter, lintItem, lintQuestion, pars
 import { editArtifactText, editItemText, editQuestionText } from '../shared/inPlace.ts'
 import { compareIds } from '../shared/ids.ts'
 import { lanesRevOf } from '../shared/move.ts'
+import { isStock } from '../shared/laneStocks.ts'
 import { CONFIG_FILE, DEFAULT_CONFIG, parseConfig, type BoardConfig } from '../shared/config.ts'
 import { RECODES_FILE, parseRecodes, type Recode } from '../shared/statuses.ts'
-import type { Artifact, ArtifactRec, CatalogueData, Issue, Item, Layout, Question, Rev } from '../shared/types.ts'
+import { firstLaneName, type Artifact, type ArtifactRec, type CatalogueData, type Issue, type Item, type Layout, type Question, type Rev } from '../shared/types.ts'
 import { artifactInfo, primePdfs } from './artifactFiles.ts'
 import { linkOut as linkOutOf } from './realPaths.ts'
 import { envPath } from './boardPaths.ts'
@@ -109,6 +110,8 @@ export interface LayoutRead {
   damaged?: string[]
   /** Entries of `lanes` that are not names (blank, or not text), by position from 1: ignored, and dropped by the next layout write. */
   droppedLanes?: number[]
+  /** Lanes in `laneColours` whose colour is not a stock (or `["laneColours"]` when it is not an object): ignored, and dropped by the next layout write. */
+  badColours?: string[]
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -153,7 +156,25 @@ export function readLayout(root = REQUIREMENTS_DIR): LayoutRead {
   const layout: Layout = { positions, lanes }
   if (typeof r.firstLane === 'string' && r.firstLane.trim()) layout.firstLane = r.firstLane.trim()
   layout.lanesRev = lanesRevOf(layout)
-  return { layout, ...(damaged.length ? { damaged } : {}), ...(droppedLanes.length ? { droppedLanes } : {}) }
+  const badColours: string[] = []
+  if (r.laneColours !== undefined) {
+    if (!r.laneColours || typeof r.laneColours !== 'object' || Array.isArray(r.laneColours)) badColours.push('laneColours')
+    else {
+      const colours: Record<string, string> = {}
+      for (const [lane, stock] of Object.entries(r.laneColours as Record<string, unknown>)) {
+        if (lane !== '__proto__' && isStock(stock)) colours[lane] = stock
+        else badColours.push(lane)
+      }
+      if (Object.keys(colours).length) layout.laneColours = colours
+    }
+  }
+  return { layout, ...(damaged.length ? { damaged } : {}), ...(droppedLanes.length ? { droppedLanes } : {}), ...(badColours.length ? { badColours } : {}) }
+}
+
+/** The issue for lane colours that are not stocks (`readLayout`'s `badColours`). */
+export function laneColoursIssue(bad: string[]): Issue {
+  const what = bad[0] === 'laneColours' && bad.length === 1 ? '"laneColours" is not an object' : `the colour${bad.length === 1 ? '' : 's'} of lane${bad.length === 1 ? '' : 's'} ${bad.map((b) => JSON.stringify(b)).join(', ')} ${bad.length === 1 ? 'is' : 'are'} not a paper stock`
+  return { severity: 'error', id: 'layout', message: `board-layout.json: ${what}; ignored, and the next layout save drops ${bad.length === 1 ? 'it' : 'them'}` }
 }
 
 /** The issue for lane entries that are not names (`readLayout`'s `droppedLanes`; FINDINGS R-55). */
@@ -327,6 +348,7 @@ export function layoutIssues(r: LayoutRead): Issue[] {
   if (r.error) out.push({ severity: 'error', id: 'layout', message: r.error })
   if (r.damaged) out.push(layoutDamageIssue(r.damaged))
   if (r.droppedLanes) out.push(droppedLanesIssue(r.droppedLanes))
+  if (r.badColours) out.push(laneColoursIssue(r.badColours))
   return out
 }
 
@@ -540,7 +562,11 @@ export function serialiseLayout(layout: Layout): string {
   // Lanes only once there are any, so a board that never used them keeps its old file.
   const first = layout.firstLane ? `,\n  "firstLane": ${JSON.stringify(layout.firstLane)}` : ''
   const lanes = layout.lanes?.length ? `,\n  "lanes": [\n${layout.lanes.map((l) => `    ${JSON.stringify(l)}`).join(',\n')}\n  ]` : ''
-  return `{\n  "positions": {${ids.length ? `\n${body}\n  ` : ''}}${first}${lanes}\n}\n`
+  // Colours only for lanes the board has (the first lane by its name), one lane per line; none, no key.
+  const live = new Set([firstLaneName(layout), ...(layout.lanes ?? [])])
+  const picked = Object.entries(layout.laneColours ?? {}).filter(([lane, stock]) => live.has(lane) && isStock(stock))
+  const colours = picked.length ? `,\n  "laneColours": {\n${picked.map(([l, s]) => `    ${JSON.stringify(l)}: ${JSON.stringify(s)}`).join(',\n')}\n  }` : ''
+  return `{\n  "positions": {${ids.length ? `\n${body}\n  ` : ''}}${first}${lanes}${colours}\n}\n`
 }
 
 export function writeLayout(layout: Layout, root = REQUIREMENTS_DIR) {

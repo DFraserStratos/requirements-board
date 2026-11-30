@@ -8,6 +8,7 @@ import { StatusLabel, TypeIcon } from '../components/bits.tsx'
 import { useCatalogue, useConfig } from '../store.ts'
 import { ARTIFACT_STATUS_HELP, typeClass } from '../vocab.ts'
 import { SNAPSHOT } from '../snapshot.ts'
+import { laneStock, stockFill, stockMark } from '../../shared/laneStocks.ts'
 
 /**
  * How to use the board: what it is, the loop a team goes round with it and the agent skills, what
@@ -420,11 +421,15 @@ function Anatomy() {
         <div className="about-tile">
           <h3>Swimlanes</h3>
           <div className="about-lanes">
-            {lanes.map((l) => (
-              <span key={l}>{l}</span>
+            {lanes.map((l, i) => (
+              // A lone lane is plain paper on the board (no header), so it takes no stock here either.
+              <span key={l} style={lanes.length > 1 ? ({ '--lane-paper': stockFill(laneStock(l, i, layout.laneColours)), '--lane-mark': stockMark(laneStock(l, i, layout.laneColours)) } as React.CSSProperties) : undefined}>
+                {lanes.length > 1 && <i className="lane-swatch" aria-hidden="true" />}
+                {l}
+              </span>
             ))}
           </div>
-          <p>Lanes carry scope (now, later, a release) so a status never has to. Rename and add them from the board's lane headers.</p>
+          <p>Lanes carry scope (now, later, a release) so a status never has to. Each is printed on its own paper stock, by position; click a lane's colour square on the board to pick another. Rename and add them from the board's lane headers.</p>
         </div>
         <div className="about-tile">
           <h3>Item statuses</h3>

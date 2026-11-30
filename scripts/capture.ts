@@ -15,6 +15,10 @@
  * `assets/<ID>/<app>-<name>[-<state>].png` and listed in the item's `images`; images the runner
  * did not generate are kept. A step or highlight selector that matches nothing fails the recipe:
  * it never writes a silently wrong shot.
+ * A highlight that would run past the screen, or whose target is cut off by its scrolling panel or
+ * sits under sticky chrome, fails too, after one try at bringing it into the frame. A highlight may
+ * list groups, one box each; boxes that probably point at nothing in particular (targets far apart,
+ * a mostly empty union, many matches, most of the screen) are warned about with "!".
  *
  * Built-in steps are plain browser actions (click, fill, press, wait, goto ...). A project adds its
  * own (jumping to a demo scenario, running a demo action) in the module `capture.steps` names:
@@ -72,14 +76,14 @@ const WORKERS = 4
 // ── Recipe types ─────────────────────────────────────────────────────────────
 
 type BuiltInStep =
-  | { click: string; force?: boolean }
+  | { click: string; force?: boolean; timeout?: number }
   | { dblclick: string }
   | { fill: string; value: string }
   | { press: string; on?: string }
   | { hover: string }
   | { select: string; value: string }
   | { wait: number | string }
-  | { scroll: string; by?: number }
+  | { scroll: string; by?: number; x?: number }
   | { goto: string }
 
 /** A built-in step, or one from the project's step module (keyed by its own step name). */
@@ -106,12 +110,27 @@ export interface StepHandler {
   check?: (step: Record<string, unknown>) => string | null
 }
 
+/**
+ * A state's highlight. A list of selectors is one red box round every visible match of them all;
+ * once any entry is itself a list, every entry is a group with a box of its own
+ * (`[["a"], ["b", "c"]]`, or `["a", ["b", "c"]]`).
+ */
+type Highlight = (string | string[])[]
+
 interface State {
   state?: string
   /** Caption for this state's image; defaults to the shot caption plus the state name. */
   caption?: string
   steps?: Step[]
-  highlight?: string[]
+  highlight?: Highlight
+  /** Why this state boxes nothing (a whole-screen overview); without it, an empty highlight is warned about. */
+  noHighlightReason?: string
+}
+
+/** A state's highlight as groups of selectors, one box each. */
+function highlightGroups(h: Highlight = []): string[][] {
+  if (!h.some(Array.isArray)) return h.length ? [h as string[]] : []
+  return h.map((e) => (Array.isArray(e) ? e : [e]))
 }
 
 interface Shot {
@@ -127,6 +146,8 @@ interface Recipe {
   id: string
   status: 'captured' | 'partial' | 'absent'
   absentReason?: string
+  /** Why the recipe's states box nothing (see State.noHighlightReason). */
+  noHighlightReason?: string
   shots?: Shot[]
 }
 
@@ -193,6 +214,9 @@ function validate(r: Recipe, fileId: string): string[] {
     for (const st of s.states ?? []) {
       if (st.state !== undefined && !SLUG.test(st.state)) out.push(`${where}: state "${st.state}" must be a kebab-case slug`)
       if (DASHES.test(st.caption ?? '')) out.push(`${where}: state caption has an en or em dash`)
+      const h = st.highlight ?? []
+      if (!Array.isArray(h) || h.some((e) => (Array.isArray(e) ? !e.length || e.some((x) => typeof x !== 'string' || !x) : typeof e !== 'string' || !e)))
+        out.push(`${where}: highlight must be a list of selectors, or of groups (non-empty lists of selectors)`)
       if (s.states.length > 1 && !st.state) out.push(`${where}: every state needs a name when there are several`)
       const f = fileFor(r.id, s, st)
       if (files.has(f)) out.push(`${where}: two states write ${f}`)
@@ -332,7 +356,7 @@ async function runStep(page: Page, step: Step, i: number, app: ScreenshotApp & C
     await page.goto(s.goto)
     await settle(page, 200)
   } else if ('click' in s) {
-    await (await mustFind(page, s.click, what)).click({ force: s.force })
+    await (await mustFind(page, s.click, what)).click({ force: s.force, timeout: s.timeout })
   } else if ('dblclick' in s) {
     await (await mustFind(page, s.dblclick, what)).dblclick()
   } else if ('fill' in s) {
@@ -349,8 +373,8 @@ async function runStep(page: Page, step: Step, i: number, app: ScreenshotApp & C
     else await mustFind(page, s.wait, what)
   } else if ('scroll' in s) {
     const loc = await mustFind(page, s.scroll, what)
-    if (s.by) await loc.evaluate((el, by) => (el as any).scrollBy(0, by), s.by)
-    else await loc.scrollIntoViewIfNeeded()
+    if (s.by || s.x) await loc.evaluate((el, [x, y]) => (el as any).scrollBy(x, y), [s.x ?? 0, s.by ?? 0])
+    else await reveal(page, loc)
   } else {
     throw new Error(`${what}: unknown step`)
   }
@@ -363,41 +387,266 @@ interface Box {
   height: number
 }
 
-async function highlightBox(page: Page, selectors: string[]): Promise<Box | null> {
-  if (!selectors.length) return null
-  const boxes: Box[] = []
-  for (const sel of selectors) {
-    const first = await mustFind(page, sel, `highlight ${sel}`)
-    await first.scrollIntoViewIfNeeded().catch(() => undefined)
-  }
-  await page.waitForTimeout(150)
-  for (const sel of selectors) {
-    for (const loc of await page.locator(sel).all()) {
-      if (!(await loc.isVisible())) continue
-      const b = await loc.boundingBox()
-      if (b && b.width > 0 && b.height > 0) boxes.push(b)
-    }
-  }
-  if (!boxes.length) throw new Error(`highlight ${selectors.join(', ')}: nothing visible with a size`)
-  const x = Math.min(...boxes.map((b) => b.x))
-  const y = Math.min(...boxes.map((b) => b.y))
-  return {
-    x,
-    y,
-    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
-    height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
-  }
+/**
+ * Is the element's top or bottom edge hidden: cut off by a scrolling panel that holds it (when it
+ * would fit in that panel), or under a sticky or fixed element, or an absolute one outside its
+ * scrolling panel (a sticky header, a pinned footer), that does not hold it? Checked at the middle
+ * of each edge.
+ */
+async function edgeHidden(loc: Locator): Promise<string | null> {
+  return loc
+    .evaluate((el) => {
+      const w = globalThis as any
+      const name = (n: any) => `${n.tagName.toLowerCase()}${n.getAttribute('data-shot') ? `[data-shot=${n.getAttribute('data-shot')}]` : n.getAttribute('role') ? `[role=${n.getAttribute('role')}]` : ''}`
+      const r = el.getBoundingClientRect()
+      let scroller: any = null
+      for (let a = el.parentElement; a; a = a.parentElement) {
+        if (!/auto|scroll/.test(w.getComputedStyle(a).overflowY)) continue
+        scroller ??= a
+        const p = a.getBoundingClientRect()
+        if (r.height <= a.clientHeight && (r.top < p.top - 2 || r.bottom > p.bottom + 2)) return `cut off by its scrolling panel ${name(a)}`
+      }
+      const x = Math.min(Math.max(r.left + r.width / 2, 0), w.innerWidth - 1)
+      const inset = Math.min(4, r.height / 2)
+      for (const y of [r.top + inset, r.bottom - inset]) {
+        if (y < 0 || y >= w.innerHeight) continue
+        for (let n = w.document.elementFromPoint(x, y); n && !n.contains(el); n = n.parentElement) {
+          if (el.contains(n)) continue // the target's own sticky header (a table's thead) covers nothing of it
+          const pos = w.getComputedStyle(n).position
+          // A full-screen scrim behind an open drawer or dialog dims the page but hides nothing of it.
+          const nr = n.getBoundingClientRect()
+          if (pos === 'fixed' && nr.width >= w.innerWidth * 0.9 && nr.height >= w.innerHeight * 0.9) continue
+          if (pos === 'sticky' || pos === 'fixed') return `under ${pos} ${name(n)}`
+          // An absolute layer pinned over the scrolling panel (a footer laid over a phone screen).
+          if (pos === 'absolute' && scroller && !scroller.contains(n)) return `under ${name(n)}, pinned over its panel`
+        }
+      }
+      return null
+    })
+    .catch(() => null)
 }
 
-/** Draw the red box into the page itself, so the shot needs no editing afterwards. */
-async function drawHighlight(page: Page, box: Box) {
+/** Scroll an element into view; when an edge is still cut off or under sticky chrome, centre it instead. */
+async function reveal(page: Page, loc: Locator) {
+  await loc.scrollIntoViewIfNeeded().catch(() => undefined)
+  if (!(await edgeHidden(loc))) return
+  await loc.evaluate((el) => (el as any).scrollIntoView({ block: 'center', inline: 'nearest' }))
+  await page.waitForTimeout(150)
+}
+
+/** One matched element: its box in viewport pixels, clipped to the panels that clip it. */
+interface Match extends Box {
+  /** A table or grid row: boxed with almost no vertical pad, so the stroke stays between rows. */
+  row: boolean
+  /** Part of it is cut off by a scrolling or clipping panel that holds it. */
+  cut: boolean
+  loc: Locator
+}
+
+/**
+ * Measure one element in the page. A `display: contents` element (no box of its own) takes the union
+ * of its children. The box is clipped to every ancestor that clips it (overflow not visible, on its
+ * containing-block chain, so a fixed dialog or an absolute menu is not clipped by a panel it escapes);
+ * `cut` says a vertical edge was clipped. Null when nothing of it is left to see.
+ */
+async function measure(loc: Locator): Promise<Omit<Match, 'loc'> | null> {
+  return loc
+    .evaluate((el) => {
+      const w = globalThis as any
+      const css = (n: any) => w.getComputedStyle(n)
+      let r = el.getBoundingClientRect()
+      let { left, top, right, bottom } = r
+      if (css(el).display === 'contents' || r.width === 0 || r.height === 0) {
+        const kids = [...el.querySelectorAll('*')].map((c: any) => c.getBoundingClientRect()).filter((b: any) => b.width > 0 && b.height > 0)
+        if (!kids.length) return null
+        left = Math.min(...kids.map((b: any) => b.left))
+        top = Math.min(...kids.map((b: any) => b.top))
+        right = Math.max(...kids.map((b: any) => b.right))
+        bottom = Math.max(...kids.map((b: any) => b.bottom))
+      }
+      let cut = false
+      let mode = css(el).position
+      for (let a = el.parentElement; a && a !== w.document.body && a !== w.document.documentElement; a = a.parentElement) {
+        const s = css(a)
+        const contains = s.transform !== 'none' || s.filter !== 'none' || /paint|layout|strict|content/.test(s.contain)
+        if (mode === 'fixed' && !contains) continue
+        if (mode === 'absolute' && s.position === 'static' && !contains) continue
+        if (s.display !== 'contents') {
+          const p = a.getBoundingClientRect()
+          if (s.overflowX !== 'visible') {
+            left = Math.max(left, p.left)
+            right = Math.min(right, p.right)
+          }
+          if (s.overflowY !== 'visible') {
+            if (top < p.top - 2 || bottom > p.bottom + 2) cut = true
+            top = Math.max(top, p.top)
+            bottom = Math.min(bottom, p.bottom)
+          }
+        }
+        mode = s.position === 'absolute' || s.position === 'fixed' ? s.position : 'static'
+      }
+      if (right - left < 1 || bottom - top < 1) return null
+      const row = el.tagName === 'TR' || el.getAttribute('role') === 'row' || el.hasAttribute('data-day-grid-row')
+      return { x: left, y: top, width: right - left, height: bottom - top, row, cut }
+    })
+    .catch(() => null)
+}
+
+/** Every visible match of every selector; `hidden` counts matches clipped wholly out of sight by their panel. */
+async function matchedBoxes(page: Page, selectors: string[]): Promise<{ boxes: Match[]; hidden: number; counts: Map<string, number> }> {
+  const boxes: Match[] = []
+  const counts = new Map<string, number>()
+  let hidden = 0
+  for (const sel of selectors) {
+    let n = 0
+    for (const loc of await page.locator(sel).all()) {
+      if (!(await loc.isVisible())) continue
+      const m = await measure(loc)
+      if (!m) {
+        hidden++
+        continue
+      }
+      boxes.push({ ...m, loc })
+      n++
+    }
+    counts.set(sel, n)
+  }
+  return { boxes, hidden, counts }
+}
+
+/** The boxes that run past the viewport's edges, less `margin` (2px slack for sub-pixel layout by default). */
+function offScreen(page: Page, boxes: Box[], margin = -2): Box[] {
   const vp = page.viewportSize()!
-  const { pad, colour, width, radius, glow } = HIGHLIGHT
+  return boxes.filter((b) => b.x < margin || b.y < margin || b.x + b.width > vp.width - margin || b.y + b.height > vp.height - margin)
+}
+
+const union = (boxes: Box[]): Box => {
+  const x = Math.min(...boxes.map((b) => b.x))
+  const y = Math.min(...boxes.map((b) => b.y))
+  return { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x, height: Math.max(...boxes.map((b) => b.y + b.height)) - y }
+}
+
+/** Room the drawn box needs round its targets: the pad, the stroke and a pixel. */
+const FRAME_MARGIN = HIGHLIGHT.pad + HIGHLIGHT.width + 1
+
+/** Which matches are cut off by their panel, or have an edge under sticky chrome, and why. */
+async function obstructed(boxes: Match[]): Promise<(Match & { why: string })[]> {
+  const out: (Match & { why: string })[] = []
+  for (const b of boxes) {
+    const why = b.cut ? 'taller than, or cut off by, a panel that clips it' : await edgeHidden(b.loc)
+    if (why) out.push({ ...b, why })
+  }
+  return out
+}
+
+/**
+ * Bring a group's targets into the frame: centre the first target, then, when the union still does
+ * not sit inside the screen with room for the box, scroll the first target's scrolling panel so the
+ * union's centre is the screen's centre.
+ */
+async function recentre(page: Page, first: Locator, selectors: string[]) {
+  await first.evaluate((el) => (el as any).scrollIntoView({ block: 'center', inline: 'nearest' })).catch(() => undefined)
+  await page.waitForTimeout(150)
+  const { boxes } = await matchedBoxes(page, selectors)
+  if (boxes.length < 2) return
+  const u = union(boxes)
+  const vp = page.viewportSize()!
+  if (!offScreen(page, [u], FRAME_MARGIN).length || u.height > vp.height - 2 * FRAME_MARGIN) return
+  const dy = Math.round(u.y + u.height / 2 - vp.height / 2)
+  await first
+    .evaluate((el, by) => {
+      const w = globalThis as any
+      let a = el.parentElement
+      for (; a && a !== w.document.body; a = a.parentElement) {
+        if (/auto|scroll/.test(w.getComputedStyle(a).overflowY) && a.scrollHeight > a.clientHeight) break
+      }
+      ;(a && a !== w.document.body ? a : w.document.scrollingElement).scrollBy(0, by)
+    }, dy)
+    .catch(() => undefined)
+  await page.waitForTimeout(150)
+}
+
+interface Drawn {
+  box: Box
+  padX: number
+  padY: number
+}
+
+/**
+ * Measure one highlight group: every visible match of its selectors, one box round them all. Where
+ * the box would be wrong (part of it off screen or without room for its pad, or a target cut off by
+ * its scrolling panel or under a sticky header or footer), bring the group into the frame and
+ * measure again; a target still off screen, cut off or covered fails the recipe. `warn` collects
+ * what a fixer should look at but that does not stop the shot. With `scroll` false it only measures
+ * (the final pass over several groups, once each has been brought into the frame).
+ */
+async function highlightBox(page: Page, selectors: string[], warn: (m: string) => void, scroll = true): Promise<Drawn | null> {
+  if (!selectors.length) return null
+  for (const sel of selectors) {
+    const first = await mustFind(page, sel, `highlight ${sel}`)
+    if (scroll) await first.scrollIntoViewIfNeeded().catch(() => undefined)
+  }
+  if (scroll) await page.waitForTimeout(150)
+  let m = await matchedBoxes(page, selectors)
+  if (scroll && (offScreen(page, m.boxes, FRAME_MARGIN).length || (await obstructed(m.boxes)).length)) {
+    await recentre(page, page.locator(selectors[0]!).first(), selectors)
+    m = await matchedBoxes(page, selectors)
+  }
+  const { boxes } = m
+  if (!boxes.length) throw new Error(`highlight ${selectors.join(', ')}: nothing visible with a size`)
+  for (const [sel, n] of m.counts) if (!n) throw new Error(`highlight ${sel}: every match is hidden by its panel or has no size`)
+  const off = offScreen(page, boxes)
+  if (off.length) {
+    const vp = page.viewportSize()!
+    const b = off[0]!
+    throw new Error(
+      `highlight: the union is larger than or outside the screen; scroll, split the state or narrow the selectors ` +
+        `(${off.length} of ${boxes.length} match(es) run past the ${vp.width}x${vp.height} screen, e.g. one at ` +
+        `x ${Math.round(b.x)}, y ${Math.round(b.y)}, ${Math.round(b.width)}x${Math.round(b.height)})`,
+    )
+  }
+  const covered = await obstructed(boxes)
+  if (covered.length) {
+    const b = covered[0]!
+    throw new Error(
+      `highlight: a target is cut off by its scrolling panel or sits under sticky chrome; split the state or narrow the selectors ` +
+        `(${covered.length} of ${boxes.length} match(es), e.g. one at x ${Math.round(b.x)}, y ${Math.round(b.y)}, ${Math.round(b.width)}x${Math.round(b.height)}, ${b.why})`,
+    )
+  }
+  // Warnings: what usually means the box points at nothing in particular.
+  if (m.hidden) warn(`${m.hidden} match(es) of ${selectors.join(', ')} are scrolled out of their panel and left out of the box`)
+  for (const [sel, n] of m.counts) if (n > 6) warn(`selector ${sel} matched ${n} elements; scope it to one row or card`)
+  const u = union(boxes)
+  if (boxes.length > 1) {
+    const sorted = [...boxes].sort((a, b) => a.y - b.y)
+    let bottom = sorted[0]!.y + sorted[0]!.height
+    let gap = 0
+    for (const b of sorted.slice(1)) {
+      gap = Math.max(gap, b.y - bottom)
+      bottom = Math.max(bottom, b.y + b.height)
+    }
+    const area = boxes.reduce((s, b) => s + b.width * b.height, 0)
+    if (gap > 48) warn(`targets of ${selectors.join(', ')} sit ${Math.round(gap)}px apart; give each its own group ([[a], [b]]) or its own state`)
+    else if (u.width * u.height > 3 * area) warn(`the box round ${selectors.join(', ')} is mostly empty; give each target its own group or narrow the selectors`)
+  }
+  const vp = page.viewportSize()!
+  const share = (u.width * u.height) / (vp.width * vp.height)
+  if (share > 0.6) warn(`the box round ${selectors.join(', ')} covers ${Math.round(share * 100)}% of the screen; box the subject, not its container`)
+  // A row gets almost no vertical pad, so the stroke sits between rows; small inline text a smaller pad,
+  // so the stroke does not run through the lines above and below.
+  const small = u.height < 32 ? Math.max(2, Math.min(HIGHLIGHT.pad, Math.round(u.height / 6))) : HIGHLIGHT.pad
+  return { box: u, padX: small, padY: boxes.every((b) => b.row) ? 2 : small }
+}
+
+/** Draw a red box into the page itself, so the shot needs no editing afterwards. */
+async function drawHighlight(page: Page, { box, padX, padY }: Drawn) {
+  const vp = page.viewportSize()!
+  const { colour, width, radius, glow } = HIGHLIGHT
   const inset = width + 1
-  const x1 = Math.max(inset, box.x - pad)
-  const y1 = Math.max(inset, box.y - pad)
-  const x2 = Math.min(vp.width - inset, box.x + box.width + pad)
-  const y2 = Math.min(vp.height - inset, box.y + box.height + pad)
+  const x1 = Math.max(inset, box.x - padX)
+  const y1 = Math.max(inset, box.y - padY)
+  const x2 = Math.min(vp.width - inset, box.x + box.width + padX)
+  const y2 = Math.min(vp.height - inset, box.y + box.height + padY)
   if (x2 - x1 < 8 || y2 - y1 < 8) throw new Error('highlight: the element is outside the visible screen')
   await page.evaluate(
     ({ x1, y1, x2, y2, colour, width, radius, glow }) => {
@@ -423,7 +672,7 @@ async function drawHighlight(page: Page, box: Box) {
   )
 }
 
-async function capture(browser: Browser, job: Job): Promise<Buffer> {
+async function capture(browser: Browser, job: Job, warn: (message: string) => void): Promise<Buffer> {
   const { shot, state } = job
   const app = APPS.get(shot.app)!
   const ctx = await newContext(browser, app)
@@ -442,8 +691,22 @@ async function capture(browser: Browser, job: Job): Promise<Buffer> {
     await settle(page)
     for (const [i, s] of (state.steps ?? []).entries()) await runStep(page, s, i, app)
     await settle(page)
-    const box = await highlightBox(page, state.highlight ?? [])
-    if (box) await drawHighlight(page, box)
+    // Park the pointer away from the last control clicked, so it is not drawn in its hover style;
+    // unless the state's last pointer step was a hover, which is the point of the shot.
+    const pointer = [...(shot.setup ?? []), ...(state.steps ?? [])].filter((s) => 'hover' in s || 'click' in s || 'dblclick' in s).pop()
+    if (app.viewport !== 'mobile' && pointer && !('hover' in pointer)) {
+      await page.mouse.move(0, 0)
+      await page.waitForTimeout(100)
+    }
+    const groups = highlightGroups(state.highlight)
+    if (!groups.length && !state.noHighlightReason && !job.recipe.noHighlightReason)
+      warn('no highlight: box the element the caption is about, or give the state a noHighlightReason')
+    // Several groups: bring each into the frame, then measure them all again without scrolling, so a
+    // later group's scroll cannot leave an earlier box in the wrong place.
+    if (groups.length > 1) for (const g of groups) await highlightBox(page, g, () => undefined)
+    const drawn = []
+    for (const g of groups) drawn.push(await highlightBox(page, g, warn, groups.length === 1))
+    for (const d of drawn) if (d) await drawHighlight(page, d)
     if (errors.length) throw new Error(`page error: ${errors[0]}`)
     // Wait for a stable frame: two identical screenshots in a row (a late scroll or tween settles).
     let prev = await page.screenshot({ animations: 'disabled', caret: 'hide' })
@@ -595,14 +858,18 @@ async function main() {
   const browser = await chromium.launch()
   const shots = new Map<string, Buffer>()
   const failed = new Map<string, string>()
+  let warned = 0
   let next = 0
   const worker = async () => {
     while (next < jobs.length) {
       const job = jobs[next++]!
       if (failed.has(job.recipe.id)) continue
       try {
-        shots.set(job.file, await capture(browser, job))
+        const warnings: string[] = []
+        shots.set(job.file, await capture(browser, job, (m) => warnings.push(m)))
         console.log(`  ✓ ${job.file}`)
+        for (const w of warnings) console.log(`    ! ${w}`)
+        warned += warnings.length
       } catch (e) {
         const msg = `${job.shot.app}-${job.shot.name}${job.state.state ? `-${job.state.state}` : ''}: ${(e as Error).message.split('\n')[0]}`
         failed.set(job.recipe.id, msg)
@@ -641,6 +908,7 @@ async function main() {
 
   const ok = selected.length - failed.size
   console.log(`\n${DRY ? '[dry run] ' : ''}${ok}/${selected.length} recipe(s) OK, ${jobs.length} shot(s); ${written} PNG(s) changed, ${linked} item file(s) updated${pruned.length ? `, removed ${pruned.join(', ')}` : ''}.`)
+  if (warned) console.log(`${warned} highlight warning(s) (lines starting "!"): the shots were taken, but check those boxes.`)
   if (keptShared.length) console.log(`Kept ${keptShared.length} shot(s) the recipe no longer makes, because other items list them: ${keptShared.join('; ')}.`)
 
   if (!DRY) {

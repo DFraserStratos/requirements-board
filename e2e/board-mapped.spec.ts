@@ -123,6 +123,8 @@ test('clicking a lane name renames it, the first lane too', async ({ page }) => 
   await page.getByRole('button', { name: 'Rename MVP' }).click()
   await page.getByRole('textbox', { name: 'Rename MVP' }).fill('Release 1')
   await page.keyboard.press('Enter')
+  // The board shows the new name straight away, not only after a reload.
+  await expect(page.locator('.lane-name')).toHaveText(['Backlog', 'Release 1', 'Phase 2'])
   await expect.poll(() => onDisk('US-01.1.1').swimlane).toBe('Release 1')
   await expect
     .poll(() => JSON.parse(readFileSync(join(FIXTURE_DIR, 'board-layout.json'), 'utf8')))
@@ -328,4 +330,35 @@ test('panning never takes the map off the board: an edge stops at the middle', a
   expect(first.x).toBeGreaterThan(board.x + board.width / 2 - 20)
   expect(first.x).toBeLessThan(board.x + board.width)
   expect(first.y).toBeLessThan(board.y + board.height)
+})
+
+test('a lane is printed on its paper stock; its swatch picks another, kept through a reload and a rename, and Default takes it back', async ({ page }) => {
+  const paper = (lane: string) => page.locator(`.react-flow__node[data-id="lane:${lane}"] .lane-band`).evaluate((el) => getComputedStyle(el).backgroundColor)
+  const layoutOnDisk = () => JSON.parse(readFileSync(join(FIXTURE_DIR, 'board-layout.json'), 'utf8')) as { laneColours?: Record<string, string> }
+  // By position: Unassigned sky, MVP green, Phase 2 lilac.
+  await expect.poll(() => paper('MVP')).toBe('rgb(228, 241, 218)')
+  await expect.poll(() => paper('Phase 2')).toBe('rgb(236, 229, 245)')
+  await page.getByRole('button', { name: 'MVP colour: Green. Change colour' }).click()
+  const menu = page.getByRole('menu', { name: 'MVP colour' })
+  await expect(menu.getByRole('menuitemradio', { name: 'Default · Green' })).toBeFocused()
+  await menu.getByRole('menuitemradio', { name: 'Periwinkle' }).click()
+  await expect(menu).toHaveCount(0)
+  await expect.poll(() => paper('MVP')).toBe('rgb(225, 229, 248)')
+  await expect.poll(() => layoutOnDisk().laneColours).toEqual({ MVP: 'periwinkle' })
+  await page.reload()
+  await expect.poll(() => paper('MVP')).toBe('rgb(225, 229, 248)')
+  // A renamed lane keeps its colour.
+  await page.getByRole('button', { name: 'Rename MVP' }).click()
+  await page.getByRole('textbox', { name: 'Rename MVP' }).fill('Now')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => layoutOnDisk().laneColours).toEqual({ Now: 'periwinkle' })
+  await expect.poll(() => paper('Now')).toBe('rgb(225, 229, 248)')
+  // From the keyboard, through the lane's menu: the current pick has focus; Home is Default.
+  await page.getByRole('button', { name: 'Now lane actions' }).click()
+  await page.getByRole('menuitem', { name: 'Colour' }).click()
+  await expect(page.getByRole('menu', { name: 'Now colour' }).getByRole('menuitemradio', { name: 'Periwinkle' })).toBeFocused()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => layoutOnDisk().laneColours).toBeUndefined()
+  await expect.poll(() => paper('Now')).toBe('rgb(228, 241, 218)')
 })

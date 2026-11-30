@@ -16,6 +16,7 @@ import { Panel, useReactFlow, useStore, type Node, type Viewport } from '@xyflow
 import { Map as MapIcon, ZoomIn, ZoomOut } from 'lucide-react'
 import { memo, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { typeRank } from '../../shared/types.ts'
+import { stockFill } from '../../shared/laneStocks.ts'
 import type { CardData } from './cardData.ts'
 import type { LaneBand } from './mappedLayout.ts'
 import type { Bounds } from './panLimits.ts'
@@ -41,7 +42,7 @@ const motion = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0
 interface Props {
   bounds: Bounds | null
   nodes: Node[]
-  /** Mapped's lanes, drawn as faint rules. */
+  /** Mapped's lanes, drawn on their paper stocks under a faint rule. */
   lanes?: LaneBand[]
   selected: string | null
   /** Screen pixels the item panel covers on the left of the board. */
@@ -194,7 +195,12 @@ const MinimapContent = memo(function MinimapContent({ nodes, lanes, selected, le
     <g>
       {lanes
         ?.filter((l) => l.head > 0)
-        .map((l) => <line key={l.key ?? ''} className="minimap-lane" x1={left} x2={left + width} y1={l.y} y2={l.y} vectorEffect="non-scaling-stroke" />)}
+        .map((l) => (
+          <g key={l.key ?? ''}>
+            {l.stock !== null && <rect className="minimap-lane-paper" x={left} y={l.y} width={width} height={l.h} style={{ fill: stockFill(l.stock) }} />}
+            <line className="minimap-lane" x1={left} x2={left + width} y1={l.y} y2={l.y} vectorEffect="non-scaling-stroke" />
+          </g>
+        ))}
       {cards.map((n) => {
         const d = n.data as CardData
         const t = d.item.type

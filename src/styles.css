@@ -62,6 +62,36 @@
   /* The red box that marks a spot (shared/highlight.ts), for the small marks that stand for it. */
   --highlight: #e0243a;
 
+  /* Paper stocks (shared/laneStocks.ts): each Mapped lane is printed on its own pale stock. By default it
+     takes the one for its position (the first lane sky), cycling after eight; calm stocks come first,
+     and buff and pink, which read as warnings, only from the seventh lane. Mint, peach, periwinkle and
+     sand are only ever picked (a lane's swatch). Fills stay far below the type accents and status pills,
+     so a card still reads type and status first; -mark is the stock's deeper swatch, beside the name. */
+  --stock-sky: #dfeaf4;
+  --stock-sky-mark: #6f95b5;
+  --stock-green: #e4f1da;
+  --stock-green-mark: #7fa36a;
+  --stock-lilac: #ece5f5;
+  --stock-lilac-mark: #9585bb;
+  --stock-aqua: #d9eeee;
+  --stock-aqua-mark: #5f9ea3;
+  --stock-stone: #e5e8ea;
+  --stock-stone-mark: #949da3;
+  --stock-chalk: #f7f7f4;
+  --stock-chalk-mark: #b3b2a8;
+  --stock-buff: #f5ecd3;
+  --stock-buff-mark: #c2a457;
+  --stock-pink: #f8e2e6;
+  --stock-pink-mark: #c98593;
+  --stock-mint: #d8f2e2;
+  --stock-mint-mark: #4fa77a;
+  --stock-peach: #fae5d6;
+  --stock-peach-mark: #d0916b;
+  --stock-periwinkle: #e1e5f8;
+  --stock-periwinkle-mark: #7883c6;
+  --stock-sand: #eee7da;
+  --stock-sand-mark: #a8977a;
+
   --font: 'Hanken Grotesk', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
 
@@ -786,6 +816,9 @@ button.seg:focus-visible {
 .minimap-lane {
   stroke: var(--rule-strong);
   stroke-width: 1;
+}
+.minimap-lane-paper {
+  stroke: none;
 }
 .minimap-mask {
   fill: rgba(31, 43, 48, 0.07);
@@ -2377,8 +2410,8 @@ mark {
 /*
  * Mapped is an open canvas of the chart paper (--paper) edge to edge: no ruling, no connector lines
  * (only the open card's lineage),
- * no sheet. Lanes are told apart by a thin rule across the map and their headers, never by a type
- * or status colour.
+ * no sheet. Each lane is a band of its own paper stock (--stock-n) under a thin rule, so lanes read
+ * apart from across the room; never a type or status colour.
  */
 .board.mapped,
 .board.mapped .react-flow {
@@ -2395,7 +2428,7 @@ mark {
   transition: height 180ms var(--ease);
 }
 
-/* Lanes are neutral bands: a thin rule, never a type or status colour. Only the add button takes the pointer. */
+/* Lanes are bands of paper stock under a thin rule, never a type or status colour. Only the add button takes the pointer. */
 .board .react-flow__node-lane,
 .board .react-flow__node-marker,
 .board .react-flow__node-add {
@@ -2476,10 +2509,25 @@ mark {
   height: 1.7em;
   padding: 0 0.2em 0 0.1em;
   border-radius: 0.35em;
-  /* The paper itself, so an open card's lineage line passes behind the header rather than through it. */
-  background: var(--paper);
+  /* The lane's own paper, so an open card's lineage line passes behind the header rather than through it. */
+  background: var(--lane-paper, var(--paper));
   white-space: nowrap;
   pointer-events: auto;
+  transition: background 120ms, box-shadow 120ms;
+}
+/* Stuck under the toolbar while its lane scrolls past: a white tag, lifted over the cards. */
+.lane-strip.stuck .lane-head {
+  background: var(--card);
+  box-shadow: var(--shadow-lift);
+}
+.lane-swatch {
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  margin: 0 0.05em 0 0.1em;
+  border-radius: 0.16em;
+  background: var(--lane-mark);
+  box-shadow: inset 0 0 0 1px rgba(31, 43, 48, 0.12);
 }
 .zoom-overview .lane-head {
   background: color-mix(in srgb, var(--card) 85%, transparent);
@@ -2623,6 +2671,93 @@ mark {
 }
 .lane-menu button.danger {
   color: var(--danger);
+}
+
+/* The lane's colour square is the way in to its colour: a quiet button round the swatch. */
+.lane-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25em;
+  background: none;
+  cursor: pointer;
+}
+.lane-swatch-btn .lane-swatch {
+  margin: 0;
+  transition: transform 120ms var(--ease);
+}
+.lane-swatch-btn:hover .lane-swatch,
+.lane-swatch-btn[aria-expanded='true'] .lane-swatch {
+  transform: scale(1.25);
+}
+.lane-swatch-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 0.1em var(--teal);
+}
+/* The colour menu: Default, then the twelve stocks as chips (the fill, its mark inside). */
+.lane-menu.lane-colours {
+  min-width: 0;
+  width: 212px;
+  gap: 6px;
+  padding: 6px;
+}
+.lane-menu .lane-colour-default {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+.lane-colour-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 28px);
+  gap: 4px;
+  padding: 2px;
+}
+.lane-colour-chip {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px rgba(31, 43, 48, 0.12);
+}
+.lane-colour-chip::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 2px;
+  background: var(--chip-mark);
+}
+.lane-menu .lane-colour-grid .lane-colour-chip {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--chip);
+}
+.lane-menu .lane-colour-grid .lane-colour-chip::after {
+  inset: 9px;
+}
+.lane-menu .lane-colour-grid .lane-colour-chip:hover {
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px rgba(31, 43, 48, 0.3);
+}
+.lane-menu [role='menuitemradio'][aria-checked='true'].lane-colour-chip {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink);
+}
+.lane-menu .lane-colour-default[aria-checked='true'] {
+  font-weight: 700;
+  background: var(--paper);
+}
+.lane-menu .lane-colours button:focus-visible,
+.lane-menu.lane-colours button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--teal);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5086,9 +5221,13 @@ mark {
   gap: 4px;
 }
 .about-lanes span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 10px;
-  border: 1px dashed var(--rule-strong);
+  border: 1px solid var(--rule);
   border-radius: 4px;
+  background: var(--lane-paper, var(--paper));
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-2);

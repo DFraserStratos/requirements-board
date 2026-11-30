@@ -6,6 +6,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { compareIds, compareSiblings } from '../shared/ids.ts'
 import { applyChanges, canParent, driftFrom, invertChanges, laneListProblem, laneMergeTarget, type Change } from '../shared/move.ts'
+import { coloursAfterLaneChange } from '../shared/laneStocks.ts'
 import { isArtifactId, itemLinkTargets } from '../shared/links.ts'
 import { UNASSIGNED_LANE, firstLaneName, type Artifact, type ArtifactRec, type AssetVersions, type CatalogueDelivery, type Issue, type Item, type ItemStatus, type ItemType, type Layout, type Question, type Rev } from '../shared/types.ts'
 import { DEFAULT_CONFIG, componentNames, type BoardConfig, type ConfigPatch } from '../shared/config.ts'
@@ -100,6 +101,8 @@ interface CatalogueState {
    */
   renameLane: (from: string | null, to: string) => Promise<boolean>
   deleteLane: (name: string) => Promise<boolean>
+  /** Pick a lane's paper stock (by lane name, the first lane's included), or null for the one its position gives. Saved at once, outside undo. */
+  setLaneColour: (lane: string, stock: string | null) => Promise<boolean>
   /** Rename or remove a named lane and repoint its stories in one server write; `refused` starts the error shown. */
   changeLane: (change: { op: 'rename'; from: string; to: string } | { op: 'remove'; from: string }, refused: string) => Promise<boolean>
   setPositions: (patch: PosPatch, opts?: MoveOpts) => void
@@ -433,13 +436,14 @@ export const useCatalogue = create<CatalogueState>((set, get) => ({
         set({ moveError: `Lane not renamed: ${problem}` })
         return false
       }
-      set({ layout: withFirst({ ...layout }, to) })
+      // Its picked colour goes with it, as the server moves it.
+      set({ layout: { ...withFirst({ ...layout }, to), laneColours: coloursAfterLaneChange(layout.laneColours, first, to) } })
       try {
         const saved = await api.putLayout({ firstLane: to === UNASSIGNED_LANE ? null : to, lanesRev: layout.lanesRev })
-        set({ layout: { ...withFirst({ ...get().layout }, saved.firstLane), lanesRev: saved.lanesRev }, moveError: undefined })
+        set({ layout: { ...withFirst({ ...get().layout }, saved.firstLane), lanesRev: saved.lanesRev, laneColours: saved.laneColours }, moveError: undefined })
         return true
       } catch (e) {
-        set({ layout: withFirst({ ...get().layout }, layout.firstLane), moveError: `Lane not renamed: ${(e as Error).message}` })
+        set({ layout: { ...withFirst({ ...get().layout }, layout.firstLane), laneColours: layout.laneColours }, moveError: `Lane not renamed: ${(e as Error).message}` })
         return false
       }
     }
@@ -468,19 +472,55 @@ export const useCatalogue = create<CatalogueState>((set, get) => ({
     return ok
   },
 
+  async setLaneColour(lane, stock) {
+    const prev = get().layout.laneColours
+    const next = { ...(prev ?? {}) }
+    if (stock) next[lane] = stock
+    else delete next[lane]
+    set({ layout: { ...get().layout, laneColours: Object.keys(next).length ? next : undefined } })
+    try {
+      const saved = await api.putLayout({ laneColours: { [lane]: stock } })
+      set({ layout: { ...get().layout, laneColours: saved.laneColours }, moveError: undefined })
+      return true
+    } catch (e) {
+      set({ layout: { ...get().layout, laneColours: prev }, moveError: `Lane colour not saved: ${(e as Error).message}` })
+      return false
+    }
+  },
+
   /**
    * One write for a lane rename or removal: the stories in the lane and the lane list change together on
-   * the server or not at all (FINDINGS R-56). Nothing changes here until it answers; a refusal leaves the
-   * stories and lanes as they were. Outside undo, as lane changes always were.
+   * the server or not at all (FINDINGS R-56). The board shows the change at once, as an added lane does
+   * (the server's whole-catalogue check takes seconds); a refusal puts the stories and lanes back as they
+   * were. Outside undo, as lane changes always were.
    */
   async changeLane(change, refused) {
     const { items, layout } = get()
-    const stories = Object.fromEntries(storiesIn(items, change.from).map((id) => [id, items[id]!.rev]))
+    const ids = storiesIn(items, change.from)
+    const stories = Object.fromEntries(ids.map((id) => [id, items[id]!.rev]))
+    // Where the lane's stories go and the list it leaves, as the server will write them.
+    const into = change.op === 'rename' ? laneMergeTarget(layout, change.from, change.to) : undefined
+    const swimlane = change.op === 'remove' ? null : into !== undefined ? into : change.to
+    const listed = layout.lanes.includes(change.from)
+    const lanes =
+      change.op === 'remove' || into !== undefined
+        ? layout.lanes.filter((l) => l !== change.from)
+        : listed
+          ? layout.lanes.map((l) => (l === change.from ? change.to : l))
+          : [...layout.lanes, change.to]
+    const shown = Object.fromEntries(ids.map((id) => [id, { ...items[id]!, data: { ...items[id]!.data, swimlane } }]))
+    // A picked colour follows a rename; a merge or a removal takes it away.
+    const laneColours = coloursAfterLaneChange(layout.laneColours, change.from, change.op === 'rename' && into === undefined ? change.to : undefined)
+    set({ items: { ...items, ...shown }, layout: { ...layout, lanes, laneColours } })
     try {
       const saved = await api.changeLane({ ...change, lanesRev: layout.lanesRev ?? '', stories } as Parameters<typeof api.changeLane>[0])
-      set({ items: { ...get().items, ...Object.fromEntries(saved.records.map((r) => [r.data.id, r])) }, layout: { ...get().layout, lanes: saved.layout.lanes, firstLane: saved.layout.firstLane, lanesRev: saved.layout.lanesRev }, moveError: undefined })
+      set({ items: { ...get().items, ...Object.fromEntries(saved.records.map((r) => [r.data.id, r])) }, layout: { ...get().layout, lanes: saved.layout.lanes, firstLane: saved.layout.firstLane, lanesRev: saved.layout.lanesRev, laneColours: saved.layout.laneColours }, moveError: undefined })
       return true
     } catch (e) {
+      // Back as they were: each story this showed moved that nothing newer has replaced since, and the lane list.
+      const now = get().items
+      const back = Object.fromEntries(ids.filter((id) => now[id] === shown[id]).map((id) => [id, items[id]!]))
+      set({ items: { ...now, ...back }, layout: { ...get().layout, lanes: layout.lanes, laneColours: layout.laneColours } })
       // A newer copy of a story that blocked it is news: show it, so a second try can work.
       if (e instanceof ApiError && e.blocked) {
         const fresh = e.blocked.map((b) => b.current as Rev<Item> | null).filter((r): r is Rev<Item> => !!r?.data)
@@ -573,6 +613,7 @@ if (SNAPSHOT) {
     setLanes: () => Promise.resolve(false),
     renameLane: () => Promise.resolve(false),
     deleteLane: () => Promise.resolve(false),
+    setLaneColour: () => Promise.resolve(false),
     changeLane: () => Promise.resolve(false),
     setPositions: () => {},
     flushLayout: () => Promise.resolve(true),
@@ -649,7 +690,7 @@ function layoutOver(file: Layout): Layout {
     if (p) positions[id] = p
     else delete positions[id]
   }
-  return withFirst({ positions, lanes: file.lanes ?? [], lanesRev: file.lanesRev }, file.firstLane)
+  return withFirst({ positions, lanes: file.lanes ?? [], lanesRev: file.lanesRev, ...(file.laneColours ? { laneColours: file.laneColours } : {}) }, file.firstLane)
 }
 
 /**

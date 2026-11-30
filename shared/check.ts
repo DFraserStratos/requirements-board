@@ -162,6 +162,9 @@ export function checkCatalogue({ items, questions, fileExists, linkOut, lanes, f
       if (!img.src) err(it.id, 'image with no src')
       else if (!img.src.startsWith('assets/')) err(it.id, `image ${img.src} must live under assets/ (the board only serves that folder)`)
       else if (fileExists && !fileExists(img.src)) err(it.id, `image file ${img.src} is missing`)
+      const folder = img.src?.match(/^assets\/([^/]+)\//)?.[1]
+      if (folder && folder !== it.id && byId.has(folder))
+        warn(it.id, `image ${img.src} sits in ${folder}'s screenshot folder, so ${it.id}'s capture recipe never refreshes it; capture it under ${it.id} or drop it`)
       const out = img.src?.startsWith('assets/') ? linkOut?.(img.src) : null
       if (out) warn(it.id, `image ${img.src} is a symbolic link to ${out}, outside assets/; the board still shows it`)
       if (!VIEWPORTS.includes(img.viewport)) err(it.id, `image viewport "${img.viewport}" is not desktop or mobile`)

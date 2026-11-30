@@ -278,7 +278,10 @@ shots/         local-only Playwright scratch scripts (gitignored; some mutate th
     (case aside, the first lane's included) merges into that lane in the same one write, after the
     board asks: the stories take its exact name (or none) and the old name leaves the list; a "not a
     lane" band that differs from a lane only in case offers this as **Move into**. Every lane-list
-    write sends `lanesRev` (adding and reordering lanes too). Collapsed lanes are a per-browser
+    write sends `lanesRev` (adding and reordering lanes too). Each lane is printed on a paper stock
+    (`shared/laneStocks.ts`, tokens `--stock-<name>`): the one for its position unless one was picked
+    from the lane's swatch (`laneColours` in `board-layout.json`, a `PUT /api/layout` patch that needs no
+    `lanesRev`; it follows a rename and goes with a merge or a removal). Collapsed lanes are a per-browser
     preference (`collapsedLanes` in the view settings); a rename, merge or delete made on the board
     carries them along. A drop is hit-tested against `dragLayout` (the map without the dragged card,
     lanes held at their size: `dragHold`), with the lane under the pointer read from the preview as
@@ -471,7 +474,20 @@ catalogue. It is optional: a project with no `capture` section in `board.config.
 - **Recipes:** one JSON file per item (`<recipes>/<ID>.json`). Each lists shots, each with an app, a
   start route, optional setup steps, and one or more states (steps plus the selectors to box in red).
   Built-in steps are plain browser actions: `click`, `dblclick`, `fill`, `press`, `hover`, `select`,
-  `wait`, `scroll`, `goto`.
+  `wait`, `scroll`, `goto`. A `scroll` brings its element into view and centres it when an edge would
+  sit under sticky chrome or outside its scrolling panel; with `by` (down) and `x` (right) it scrolls
+  inside the element instead.
+- **Highlights:** the box goes round every visible match, clipped to the panels that clip it (a row
+  of a table that scrolls sideways stops at the table's edge). A list of selectors is one box; once any
+  entry is itself a list, every entry is a group with its own box (`[["a"], ["b", "c"]]`). When part of
+  a box is off screen or has no room for its pad, or a target is cut off by its scrolling panel or under
+  sticky chrome, the runner centres the first target (then the union) and measures again; a target
+  still off screen, cut off or covered fails the recipe rather than drawing a box clamped to the edge.
+  A row gets almost no vertical pad and small text a smaller one, so the stroke misses the lines
+  beside it. Boxes that probably point at nothing in particular (targets far apart, a mostly empty
+  union, a selector with more than six matches, most of the screen, or no highlight without a
+  `noHighlightReason`) are warned about with `!` lines; the shot is still taken. Before the highlight,
+  the pointer is parked at the top left, unless the state's last pointer step was a `hover`.
 - **Project steps:** anything app-specific (jumping to a demo scenario, running a demo action) goes in
   the module `capture.steps` names, beside the recipes. Its default export maps a step key to a
   handler, `{ run(page, step, ctx), check?(step) }`; `ctx` gives the app's settings, `setHidden`,

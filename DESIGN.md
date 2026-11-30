@@ -240,15 +240,32 @@ A two-segment switch at the head of the board's right-hand controls: **Freeform 
 - **Mapped** is a user story map, read left to right in one strip, with no grid and no connector
   lines (position shows the hierarchy), except the open card's lineage: while a card is open, teal lines
   join it to its feature and epic (and to what sits under it), and they drop away during a drag. It is an open canvas of the same teal-grey chart
-  paper as Freeform (bounded, like Freeform: see the pan limits under Interaction), edge to edge, without the ruling: no sheet, no tinted bands, no texture. White
-  cards lift off the paper; lanes are separated by a thin rule and their headers. The backbone is the epic row, each
+  paper as Freeform (bounded, like Freeform: see the pan limits under Interaction), edge to edge, without the ruling: no sheet, no texture. White
+  cards lift off the paper; each lane is a band of its own paper stock under a thin rule, with its header. The backbone is the epic row, each
   epic spanning its feature columns, with the feature row beneath. Below it the swim lanes run
   across the whole map; every column stacks the stories it has in each lane.
-- **Lanes are neutral bands, never a type or status colour**: a thin rule across the map and a
-  small header at its top left, the name then a muted count ("MVP | 67"). Headers are part of the
+- **Lanes are paper stocks, never a type or status colour**: each lane's band is printed on its own
+  pale stock, like coloured copier paper, under a thin rule, so lanes read apart from across a
+  workshop room and can be named out loud ("the blue lane"). Stocks go by position (the first lane
+  takes the first), cycling after eight: sky, green, lilac, aqua, stone, chalk, then buff and pink,
+  which read as warnings and so come last. They stay far below the saturated type accents and the
+  status pills, so a card still reads type and status first; nothing else on a card takes the
+  lane's colour. A "not a lane" band stays plain paper. The minimap and the About page show the
+  same stocks. Each lane has a small header at its top left: a swatch of its stock (the stock's
+  deeper mark), the name, then a muted count ("MVP | 67"), on the lane's own paper. **Pressing the
+  swatch picks the lane's colour** (also **Colour** in the lane's menu): a small menu, like the status
+  menu, offers **Default** (named with the stock the lane's place gives it) and twelve stocks as chips
+  (the fill with its mark inside): the eight, plus mint, peach, periwinkle and sand, which are only
+  ever picked, never given by position. The current one is checked and focused; a pick saves at once
+  (`laneColours` in `board-layout.json`, by lane name), outside undo like every lane change. Two lanes
+  may share a stock; a chip's tooltip names the other lanes that show it. A picked colour follows the
+  lane through a rename and goes with a merge or a delete (the lane merged into keeps its own); no
+  free colour picker, so every lane stays a pale stock. Headers are part of the
   map: they zoom with it (with the same semantic-zoom steps as card titles, so they stay readable
   far out, capped at a feature title's size so they never outgrow the cards), and they stay pinned just inside the board's left edge while
-  panning. Clicking a lane's name turns it into a text box to rename it (Enter
+  panning. They are **sticky**: once a lane's top scrolls above the board, its header rides just
+  under the toolbar on a white tag, lifted over the cards, until the lane's foot pushes it off, so
+  the lane you are in is always named. Clicking a lane's name turns it into a text box to rename it (Enter
   keeps, Esc drops). The first lane holds stories with no lane: while it is the only lane it has no
   header, so the board reads as a plain map; once a lane is named it shows first, as
   **Unassigned** until renamed like any other. A story naming a lane the board doesn't have gets its own lane, flagged

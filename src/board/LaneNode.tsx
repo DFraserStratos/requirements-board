@@ -8,16 +8,17 @@ import type { Node, NodeProps } from '@xyflow/react'
 import { Plus } from 'lucide-react'
 import { memo, useState } from 'react'
 import { guarded, useOpen } from '../nav.ts'
+import { stockFill } from '../../shared/laneStocks.ts'
 import { defaultStatus } from '../../shared/statuses.ts'
 import { useCatalogue, useConfig } from '../store.ts'
 
-export type LaneNodeType = Node<{ w: number; h: number }, 'lane'>
+export type LaneNodeType = Node<{ w: number; h: number; stock: string | null }, 'lane'>
 export type AddNodeType = Node<{ w: number; parent: string; swimlane: string | null; label: string }, 'add'>
 export type MarkerNodeType = Node<{ w: number; h: number }, 'marker'>
 
-/** A lane's band across the whole map, ruled at its top. Its header lives in `LaneHeaders`, pinned to the screen's left edge. */
+/** A lane's band across the whole map, on its own paper stock and ruled at its top. Its header lives in `LaneHeaders`, pinned to the screen's left edge. */
 export const LaneNode = memo(function LaneNode({ data }: NodeProps<LaneNodeType>) {
-  return <div className="lane-band" style={{ width: data.w, height: data.h }} />
+  return <div className="lane-band" style={{ width: data.w, height: data.h, background: data.stock === null ? undefined : stockFill(data.stock) }} />
 })
 
 /** Makes an untitled story in this column and lane, then opens it in Edit (the same flow as the teal plus). */

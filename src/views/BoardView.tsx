@@ -104,6 +104,7 @@ function Board({ mode }: { mode: BoardMode }) {
   const positions = useCatalogue((s) => s.layout.positions)
   const lanes = useCatalogue((s) => s.layout.lanes)
   const firstLane = useCatalogue((s) => firstLaneName(s.layout))
+  const laneColours = useCatalogue((s) => s.layout.laneColours)
   const setPositions = useCatalogue((s) => s.setPositions)
   const moveItems = useCatalogue((s) => s.moveItems)
   const view = useView()
@@ -187,7 +188,7 @@ function Board({ mode }: { mode: BoardMode }) {
   const collapsedLanes = useMemo(() => new Set(view.collapsedLanes), [view.collapsedLanes])
   const visible = useCallback((it: Item) => isShown(it, { index, showRetired: view.showRetired, selected }), [index, view.showRetired, selected])
   // The open card is drawn even in a collapsed lane, alone in its strip (B11-Q1).
-  const baseLaneOpts = useMemo<MappedOptions>(() => ({ lanes, firstLane, collapsed: collapsedLanes, visible, retired, open: selected }), [lanes, firstLane, collapsedLanes, visible, retired, selected])
+  const baseLaneOpts = useMemo<MappedOptions>(() => ({ lanes, firstLane, collapsed: collapsedLanes, visible, retired, open: selected, laneColours }), [lanes, firstLane, collapsedLanes, visible, retired, selected, laneColours])
   const laneOpts = useMemo<MappedOptions>(() => (hold ? { ...baseLaneOpts, ...hold } : baseLaneOpts), [baseLaneOpts, hold])
   const previewItems = useMemo(() => (target ? applyMove(index.items, target, retired) : index.items), [index.items, target, retired])
   const map = useMemo(() => (mapped ? mappedLayout(previewItems, laneOpts) : null), [mapped, previewItems, laneOpts])
@@ -700,7 +701,7 @@ function mappedExtras(map: MappedLayout, index: Index, named: boolean, target: M
   const w = map.width + 2 * LANE_MARGIN
   for (const lane of map.lanes) {
     if (!lane.head) continue // the only lane, unnamed: no rule, a plain map
-    out.push({ id: `lane:${laneKey(lane.key)}`, type: 'lane', position: { x: -LANE_MARGIN, y: lane.y }, width: w, height: lane.h, data: { w, h: lane.h }, zIndex: -1, ...fixed })
+    out.push({ id: `lane:${laneKey(lane.key)}`, type: 'lane', position: { x: -LANE_MARGIN, y: lane.y }, width: w, height: lane.h, data: { w, h: lane.h, stock: lane.stock }, zIndex: -1, ...fixed })
   }
   // A snapshot adds nothing: no "add a story" slots.
   for (const a of SNAPSHOT ? [] : map.adds) {

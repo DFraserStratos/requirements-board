@@ -32,14 +32,18 @@
  *                                `config.revs` each was edited from (required; 409 if one changed on disk); 422 if
  *                                a list breaks the rules, drops a status in use, leaves a component in use unlisted,
  *                                or the section on disk does not read cleanly
- *   PUT  /api/layout             { positions?: { id: {x,y} | null }, lanes?: string[], firstLane?: string | null, lanesRev? }
+ *   PUT  /api/layout             { positions?: { id: {x,y} | null }, lanes?: string[], firstLane?: string | null, lanesRev?,
+ *                                laneColours?: { lane: stock | null } }
  *                                positions are a patch (null restores the story-map place) and never refused for
  *                                the lane list; lanes replace the list; firstLane renames the implicit first lane
- *                                (null: back to Unassigned); either needs lanesRev (400 without; 409 if the lane list
- *                                changed on disk)
+ *                                (null: back to Unassigned), its colour with it; either needs lanesRev (400 without;
+ *                                409 if the lane list changed on disk); laneColours is a patch of picked paper stocks
+ *                                by lane name (null: back to the lane's default; 422 if not a stock), needs no
+ *                                lanesRev, and keeps only lanes the board has
  *   POST /api/lanes              { op: 'rename' | 'remove', from, to?, lanesRev, stories: { id: rev } }  renames or
  *                                removes a named lane and rewrites the swimlane of every story in it, all or nothing;
- *                                a rename onto another lane's name in any case (the first lane's too) merges into it
+ *                                a rename onto another lane's name in any case (the first lane's too) merges into it;
+ *                                a picked colour follows a rename, and goes with a merge or a removal
  *
  * The write protocol (B05, accepted decision 20; PROGRESS.md has the contract):
  * - A record write sends the fields it changed (`patch`), the rev it edited (`baseRev`) and optionally the
@@ -78,6 +82,7 @@ import { RECODES_FILE, STATUS_FIELDS, defaultStatus, highestCode, nextStatusCode
 import { parseArtifact, revOf } from '../shared/files.ts'
 import { ACCENT_PATTERN, CONFIG_FILE, CONFIG_SECTIONS, configRevs, parseConfig } from '../shared/config.ts'
 import { addedProblems, laneListProblems, laneMergeTarget, lanesRevOf } from '../shared/move.ts'
+import { coloursAfterLaneChange, isStock, liveColours, STOCKS } from '../shared/laneStocks.ts'
 import { planDelete } from '../shared/remove.ts'
 import { ITEM_TYPES, UNASSIGNED_LANE, firstLaneName, type Artifact, type ArtifactRec, type Layout, type AssetVersions, type CatalogueChange, type CatalogueDelivery, type Issue, type Item, type ItemType, type Question, type Rev } from '../shared/types.ts'
 import {
@@ -957,8 +962,22 @@ export function createCatalogueApi(root: string, emit: (d: CatalogueDelivery) =>
         const added = addedProblems(laneListProblems([firstLaneName(onDisk.layout), ...onDisk.layout.lanes]), laneListProblems([firstLaneName({ firstLane }), ...lanes]))
         if (added.length) throw new HttpError(422, added.join('\n'))
       }
+      // Lane colours: a first-lane rename carries its colour; then the patch, null clearing a pick.
+      const oldFirst = firstLaneName(onDisk.layout)
+      const newFirst = firstLaneName({ firstLane })
+      let colours = oldFirst === newFirst ? { ...(onDisk.layout.laneColours ?? {}) } : (coloursAfterLaneChange(onDisk.layout.laneColours, oldFirst, newFirst) ?? {})
+      if (body.laneColours !== undefined) {
+        if (!isObject(body.laneColours)) throw new HttpError(422, 'laneColours must map lane names to a paper stock or null')
+        for (const [lane, stock] of Object.entries(body.laneColours)) {
+          if (lane === '__proto__') continue
+          if (stock === null) delete colours[lane]
+          else if (isStock(stock)) colours = { ...colours, [lane]: stock }
+          else throw new HttpError(422, `lane colour must be one of ${STOCKS.map((s) => s.name).join(', ')}, not ${JSON.stringify(stock)}`)
+        }
+      }
+      const laneColours = liveColours(colours, [newFirst, ...lanes])
       const lanesChanged = JSON.stringify(lanes) !== JSON.stringify(state.layout.lanes) || firstLane !== state.layout.firstLane
-      state.layout = { positions, lanes, ...(firstLane ? { firstLane } : {}), lanesRev: lanesRevOf({ firstLane, lanes }) } as Layout
+      state.layout = { positions, lanes, ...(firstLane ? { firstLane } : {}), lanesRev: lanesRevOf({ firstLane, lanes }), ...(laneColours ? { laneColours } : {}) } as Layout
       state.layoutReadable = true
       writeLayout(state.layout, root) // only well-formed positions: damaged entries are dropped here (accepted decision 17)
       for (const id of moved) journal.position(id, onDisk.layout.positions[id] ?? null, positions[id] ?? null, 'board')
@@ -1003,7 +1022,15 @@ export function createCatalogueApi(root: string, emit: (d: CatalogueDelivery) =>
       }
       const swimlane = op === 'remove' ? null : into !== undefined ? into : to
       const stories = inLane.map((it) => prepareItem({ ...it, swimlane }))
-      const layout: Layout = { ...onDisk.layout, lanes, lanesRev: lanesRevOf({ firstLane: onDisk.layout.firstLane, lanes }) }
+      // A picked colour follows a rename; a merge or a removal takes it away (the lane it joins keeps its own).
+      const laneColours = liveColours(coloursAfterLaneChange(onDisk.layout.laneColours, from, op === 'rename' && into === undefined ? to : undefined), [firstLaneName(onDisk.layout), ...lanes])
+      const layout: Layout = {
+        positions: onDisk.layout.positions,
+        lanes,
+        ...(onDisk.layout.firstLane ? { firstLane: onDisk.layout.firstLane } : {}),
+        lanesRev: lanesRevOf({ firstLane: onDisk.layout.firstLane, lanes }),
+        ...(laneColours ? { laneColours } : {}),
+      }
       const ids = new Set(stories.map((s) => s.id))
       guard([...itemList().filter((i) => !ids.has(i.id)), ...stories], questionList(), state.artifacts, layout)
       const records: Rev<Item>[] = []

@@ -99,6 +99,9 @@ export interface Layout {
   firstLane?: string
   /** The lane list's revision (`lanesRevOf`), sent by a lane write; derived by the server, never written. */
   lanesRev?: string
+  /** Lane colours picked on the board, by lane name (the first lane by its name): a stock from
+   *  `shared/laneStocks.ts`. A lane not listed takes the stock for its position. */
+  laneColours?: Record<string, string>
 }
 
 /** The implicit first lane's name until it is renamed. */
