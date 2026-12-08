@@ -17,6 +17,7 @@ const FIELD_LABEL: Record<RecordKind, Record<string, string>> = {
     status: 'Status',
     parent: 'Parent',
     swimlane: 'Lane',
+    size: 'Size',
     components: 'Components',
     related: 'Related',
     images: 'Screenshots',

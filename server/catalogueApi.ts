@@ -81,6 +81,7 @@ import { buildArtifactTimeline, buildTimeline, diffItems } from '../shared/histo
 import { RECODES_FILE, STATUS_FIELDS, defaultStatus, highestCode, nextStatusCode, normaliseStatus, readStatusList, statusCodes, type StatusDef, type StatusField, type StatusKind } from '../shared/statuses.ts'
 import { parseArtifact, revOf } from '../shared/files.ts'
 import { ACCENT_PATTERN, CONFIG_FILE, CONFIG_SECTIONS, configRevs, parseConfig } from '../shared/config.ts'
+import { parseSizing } from '../shared/sizing.ts'
 import { addedProblems, laneListProblems, laneMergeTarget, lanesRevOf } from '../shared/move.ts'
 import { coloursAfterLaneChange, isStock, liveColours, STOCKS } from '../shared/laneStocks.ts'
 import { planDelete } from '../shared/remove.ts'
@@ -889,7 +890,7 @@ export function createCatalogueApi(root: string, emit: (d: CatalogueDelivery) =>
         next[field] = list.map(clean)
       }
       // A section that does not read cleanly on disk is never saved over: the save would drop what it could not read.
-      for (const k of ['project', 'components'] as const)
+      for (const k of ['project', 'components', 'sizing'] as const)
         if (body[k] !== undefined && disk.sectionState[k].state === 'damaged')
           problems.push(`${CONFIG_FILE}: ${k} does not read cleanly, so it is not saved until it is fixed in the file:\n${disk.sectionState[k].problems.join('\n')}`)
       if (body.project !== undefined) {
@@ -920,6 +921,15 @@ export function createCatalogueApi(root: string, emit: (d: CatalogueDelivery) =>
             problems.push(`components: ${name} is still used by ${n} card${n === 1 ? '' : 's'} or artifact${n === 1 ? '' : 's'}, so the list must name it`)
           }
         next.components = parsed.components
+      }
+      if (body.sizing !== undefined) {
+        // Read strictly: a save never drops an entry it could not read, it says what to fix.
+        const bad: string[] = []
+        const sizing = parseSizing(body.sizing, bad)
+        const sent = (body.sizing as Record<string, unknown> | null)?.tshirt
+        if (!Array.isArray(sent) || !sent.length) bad.push('sizing: list at least one T-shirt size')
+        problems.push(...bad)
+        next.sizing = { hoursPerDay: sizing.hoursPerDay, tshirt: sizing.tshirt.map((t) => ({ label: t.label, days: t.days })) }
       }
       if (problems.length) throw new HttpError(422, problems.join('\n'))
       writeAtomic(configPath(root), formatJson(next))

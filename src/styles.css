@@ -4831,6 +4831,19 @@ mark {
 .status-table.component-table .status-tr {
   grid-template-columns: 72px minmax(200px, 1fr) 120px 40px;
 }
+.sizing-fields {
+  margin-bottom: 12px;
+  max-width: 320px;
+}
+.status-table.sizing-table {
+  max-width: 480px;
+}
+.status-table.sizing-table .status-tr {
+  grid-template-columns: 96px minmax(120px, 1fr) 76px;
+}
+.status-table.sizing-table .input.mono {
+  width: 100%;
+}
 .status-table.component-table .input.mono {
   width: 100%;
   text-transform: uppercase;
@@ -5413,4 +5426,376 @@ span.lane-name:hover {
 }
 .responses-lede {
   margin: 0 0 16px;
+}
+
+/* ------------------------------------------------------------------ sizing */
+
+/* Sizing: the list on the left, the open card docked on the right (it narrows the list, as a sheet
+   beside a list should), the running total pinned under the list. */
+.sizing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  --dock-w: 0px;
+}
+.sizing.has-panel {
+  --dock-w: max(380px, var(--panel-w, 33.333%));
+}
+.sizing-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sizing-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.sizing .dock.right {
+  position: relative;
+  left: auto;
+  flex: none;
+  width: var(--dock-w);
+  border-right: 0;
+  border-left: 1px solid var(--rule);
+  box-shadow: none;
+  animation: dock-in-right 200ms var(--ease);
+}
+@keyframes dock-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.dock-resizer.right {
+  left: auto;
+  right: calc(var(--dock-w) - 4px);
+}
+/* For the projector: the list, the total and the card all a step larger. */
+.sizing.large .sizing-main,
+.sizing.large .dock.right {
+  zoom: 1.2;
+}
+.sizing-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0 16px;
+  background: var(--paper);
+}
+.sizing-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.sizing-switch-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.sizing-switch.lane {
+  flex: 0 1 170px;
+  min-width: 110px;
+}
+.sizing-lane {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  text-overflow: ellipsis;
+}
+.sizing-find {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sizing-search {
+  flex: 1;
+  min-width: 72px;
+}
+.sizing-search .input {
+  width: 100%;
+}
+.sizing-find .btn.icon {
+  flex: none;
+}
+
+.tree-row.sizing-row {
+  grid-template-columns: 22px 1fr auto 96px;
+  cursor: pointer;
+}
+.tree-row.sizing-row.chosen {
+  background: var(--teal-tint);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.tree-row.sizing-row.below .t-title {
+  color: var(--ink-3);
+}
+.size-cell {
+  display: flex;
+  justify-content: flex-end;
+}
+.size-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--teal-tint);
+  color: var(--teal);
+}
+.size-chip.empty {
+  background: none;
+  color: var(--ink-4);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--rule-strong);
+  border: 0;
+}
+.tree-row.sizing-row:hover .size-chip.empty {
+  color: var(--teal);
+  box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+.size-chip.quiet {
+  background: var(--paper);
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.size-chip.unreadable {
+  background: var(--tone-amber-tint);
+  color: var(--tone-amber-ink);
+}
+.size-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  padding: 0 9px;
+}
+
+/* The running total, pinned under the list. */
+.sizing-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  /* The docked sheet's footer is 57px (12px padding, a 32px button, its top rule): the two sit side by side as one bar. */
+  height: 57px;
+  padding: 0 24px;
+  background: var(--card-soft);
+  border-top: 1px solid var(--rule);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sizing-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.sizing-total-num {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.sizing-total-unit {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.sizing-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.sizing-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+.sizing-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--teal);
+  transition: width 300ms var(--ease);
+}
+.sizing-counts,
+.sizing-lanes {
+  display: flex;
+  min-width: 0;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.sizing-counts .none {
+  color: var(--ink-4);
+}
+.sizing-counts .other {
+  color: var(--ink-3);
+}
+.sizing-lanes {
+  margin-left: auto;
+}
+.sizing-lanes {
+  overflow: hidden;
+}
+.sizing-lanes span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sizing-lanes .lane-name {
+  font-weight: 400;
+  color: var(--ink-3);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sizing-lanes i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.sizing-unreadable {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tone-amber-ink);
+  background: var(--tone-amber-tint);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+/* The size pad, pinned above the docked sheet's footer. */
+.sheet-pad {
+  flex: none;
+  padding: 12px 20px 14px 28px;
+  border-top: 1px solid var(--rule);
+  background: var(--card);
+}
+.size-pad-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.size-pad-head .section-head {
+  margin: 0;
+}
+.size-pad-head .spacer {
+  flex: 1;
+}
+.size-pad-now {
+  font-size: 13px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.size-pad-now b {
+  color: var(--teal);
+}
+.size-pad-now.unreadable b {
+  color: var(--tone-amber-ink);
+}
+.size-pad-pos {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.size-picks {
+  display: grid;
+  grid-template-columns: repeat(var(--picks, 9), minmax(0, 1fr));
+  gap: 6px;
+}
+.size-pick {
+  position: relative;
+  min-width: 0;
+  height: 44px;
+  padding: 0 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--card);
+  font: 700 15px/1.1 var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.size-pick small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-4);
+  margin-top: 1px;
+}
+.size-pick:hover:not(:disabled) {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.size-pick[aria-pressed='true'] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+.size-pick[aria-pressed='true'] small,
+.size-pick[aria-pressed='true'] .size-key {
+  color: var(--teal-tint);
+}
+/* The key that picks it, tucked in the corner inside the button. */
+.size-key {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font: 500 9.5px/1 var(--mono);
+  color: var(--ink-4);
+}
+.size-pad-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.size-other {
+  flex: 1;
+  margin: 0;
+}
+.size-other .input {
+  width: 100%;
+  height: 34px;
+}
+/* A narrow list (a wide card beside it): the switches drop their labels, which the groups' own words carry. */
+.sizing-main {
+  container-type: inline-size;
+}
+@container (max-width: 880px) {
+  .sizing-switch-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .sizing-toolbar {
+    gap: 10px;
+  }
 }

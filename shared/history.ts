@@ -123,10 +123,10 @@ const fieldList =
     list
 
 /** Fields in the order a history row lists them. `id` never changes; `extra` is agent-only frontmatter. */
-const FIELDS = fieldList<Item>()(['title', 'status', 'type', 'parent', 'swimlane', 'order', 'components', 'sources', 'related', 'artifacts', 'images', 'description', 'acceptance', 'technical', 'notes', 'extra'])
+const FIELDS = fieldList<Item>()(['title', 'status', 'type', 'parent', 'swimlane', 'size', 'order', 'components', 'sources', 'related', 'artifacts', 'images', 'description', 'acceptance', 'technical', 'notes', 'extra'])
 
 /** A field's value, reading a snapshot saved before the field existed as its empty value. */
-const valueOf = (it: Item, f: (typeof FIELDS)[number]) => (f === 'related' || f === 'artifacts' ? (it[f] ?? []) : it[f])
+const valueOf = (it: Item, f: (typeof FIELDS)[number]) => (f === 'related' || f === 'artifacts' ? (it[f] ?? []) : f === 'size' ? (it.size ?? null) : it[f])
 
 export function diffItems(a: Item, b: Item): FieldChange[] {
   return FIELDS.filter((f) => JSON.stringify(valueOf(a, f)) !== JSON.stringify(valueOf(b, f))).map((field) => ({ field, from: valueOf(a, field), to: valueOf(b, field) }))

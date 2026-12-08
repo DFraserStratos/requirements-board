@@ -61,7 +61,7 @@ describe('board.config.json', () => {
     )
     expect(config.components).toEqual([{ name: 'Core' }])
     // A components section read with problems is damaged, so Settings saves nothing over it (accepted decision 22).
-    expect(config.sectionState).toEqual({ project: { state: 'healthy', problems: [] }, components: { state: 'damaged', problems: ['components: {"code":"X"} has no name', 'components: "Core" is listed twice'] } })
+    expect(config.sectionState).toEqual({ project: { state: 'healthy', problems: [] }, components: { state: 'damaged', problems: ['components: {"code":"X"} has no name', 'components: "Core" is listed twice'] }, sizing: { state: 'healthy', problems: [] } })
     expect(config.screenshotApps).toEqual([{ key: 'web', label: 'web', viewport: 'desktop' }])
     // The project's own lists as far as they read (B02, R-01), never the built-in ones.
     expect(config.statuses).toEqual([])

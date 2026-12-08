@@ -7,7 +7,7 @@ import { isPastArtifact, type CatalogueDelivery } from '../shared/types.ts'
 import { ItemModal } from './components/ItemModal.tsx'
 import { NewCardButton } from './components/NewCardButton.tsx'
 import { QuestionModal } from './components/QuestionModal.tsx'
-import { hasUnsavedWork, useOpen } from './nav.ts'
+import { docksItem, hasUnsavedWork, useOpen } from './nav.ts'
 import { api } from './api.ts'
 import { useCatalogue, useConfig, useIndex, useShownIndex } from './store.ts'
 import { useArtifactIndex } from './artifactIndex.ts'
@@ -19,6 +19,7 @@ import { ArtifactPage } from './views/ArtifactPage.tsx'
 import { ArtifactsView } from './views/ArtifactsView.tsx'
 import { BoardView } from './views/BoardView.tsx'
 import { OutlineView } from './views/OutlineView.tsx'
+import { SizingView } from './views/SizingView.tsx'
 import { useUncommittedCount } from './diff/useUncommittedCount.ts'
 import { QuestionsView } from './views/QuestionsView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
@@ -51,6 +52,7 @@ export function App() {
   const open = useOpen()
   const pathname = useLocation().pathname
   const onBoard = pathname === '/board'
+  const sizing = useSizingShown()
 
   useEffect(() => {
     void load()
@@ -137,6 +139,7 @@ export function App() {
             <Route path="/artifacts/:id" element={<ArtifactPage />} />
             <Route path="/questions" element={<QuestionsView />} />
             <Route path="/outline" element={<OutlineView />} />
+            {sizing && <Route path="/sizing" element={<SizingView />} />}
             {/* A snapshot has no git to compare and nothing to set: neither page is there. */}
             {!SNAPSHOT && (
               <Route
@@ -157,7 +160,7 @@ export function App() {
         {status === 'ready' && !onArtifact && !SNAPSHOT && <NewCardButton />}
       </main>
       {/* On the board the item docks beside the map (BoardView); elsewhere it is a modal. */}
-      {status === 'ready' && itemId && !onBoard && (
+      {status === 'ready' && itemId && !docksItem(pathname) && (
         <RegionBoundary key={itemId} region="sheet:item" label="This card" frame="sheet" closes="item">
           <ItemModal id={itemId} />
         </RegionBoundary>
@@ -171,6 +174,9 @@ export function App() {
   )
 }
 
+/** A snapshot shows the Sizing tab only when it was taken with sizes (`--with-sizes`). */
+const useSizingShown = () => useCatalogue((s) => !SNAPSHOT || !!s.snapshot?.sizes)
+
 /** A view's name, as a recovery panel's sentence starts ("The Board couldn't be shown."). */
 function viewLabel(pathname: string): string {
   if (pathname === '/board') return 'The Board'
@@ -178,6 +184,7 @@ function viewLabel(pathname: string): string {
   if (pathname.startsWith('/artifacts/')) return "This artifact's page"
   if (pathname === '/questions') return 'Outstanding items'
   if (pathname === '/outline') return 'The Outline'
+  if (pathname === '/sizing') return 'Sizing'
   if (pathname === '/diff') return 'The Diff review'
   if (pathname === '/settings') return 'Settings'
   if (pathname === '/about') return 'About'
@@ -199,6 +206,7 @@ function Masthead({ connected, serverBack }: { connected: boolean; serverBack: b
   useEffect(() => setFavicon(accent), [accent])
   const openCount = index.questions.filter((q) => isOpenQuestion(index.config, q)).length
   const uncommitted = useUncommittedCount()
+  const sizing = useSizingShown()
 
   return (
     <header className={accent ? 'masthead accented' : 'masthead'} style={accent ? ({ '--accent': accent } as CSSProperties) : undefined}>
@@ -225,6 +233,11 @@ function Masthead({ connected, serverBack }: { connected: boolean; serverBack: b
         <NavLink className="tab" to="/outline">
           Outline <span className="count">{shown.items.length}</span>
         </NavLink>
+        {sizing && (
+          <NavLink className="tab" to="/sizing">
+            Sizing
+          </NavLink>
+        )}
         {!SNAPSHOT && (
           <NavLink className="tab" to="/diff" title={uncommitted ? `${uncommitted} record${uncommitted === 1 ? '' : 's'} changed since the last commit` : 'Compare the catalogue between two versions'}>
             Diff review {!!uncommitted && <span className="count">{uncommitted}</span>}

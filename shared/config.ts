@@ -24,6 +24,7 @@ import {
   type StatusListState,
 } from './statuses.ts'
 import { QUESTION_KINDS, VIEWPORTS, type QuestionKind, type Viewport } from './types.ts'
+import { DEFAULT_SIZING, parseSizing, type SizingConfig } from './sizing.ts'
 
 export const CONFIG_FILE = 'board.config.json'
 
@@ -133,10 +134,12 @@ export interface BoardConfig {
   capture: CaptureConfig | null
   /** Patterns the check warns on in descriptions. Edited by hand in the file. */
   voice: VoiceConfig
+  /** T-shirt sizes and the working day the Sizing view converts with. Edited in Settings. */
+  sizing: SizingConfig
 }
 
 /** The Settings sections besides the status lists whose reading is judged (`sectionState`). */
-export type CheckedSection = 'project' | 'components'
+export type CheckedSection = 'project' | 'components' | 'sizing'
 export interface SectionState {
   state: 'healthy' | 'damaged'
   /** What could not be read, naming the section and entry. */
@@ -146,7 +149,7 @@ const HEALTHY: SectionState = { state: 'healthy', problems: [] }
 const sectionStateOf = (problems: string[]): SectionState => (problems.length ? { state: 'damaged', problems } : HEALTHY)
 
 /** The sections of `board.config.json` that Settings writes, each with its own revision. */
-export const CONFIG_SECTIONS = ['project', 'components', 'statuses', 'questionStatuses'] as const
+export const CONFIG_SECTIONS = ['project', 'components', 'statuses', 'questionStatuses', 'sizing'] as const
 export type ConfigSection = (typeof CONFIG_SECTIONS)[number]
 
 /** A section's revision: of its JSON as the file holds it (a missing section is `null`). */
@@ -157,7 +160,7 @@ export function configRevs(raw: Record<string, unknown> | null): Record<ConfigSe
 }
 
 /** A Settings write: the sections sent replace those in the file; `bases` are the revisions each was edited from. */
-export type ConfigPatch = Partial<Pick<BoardConfig, 'project' | 'components' | 'statuses' | 'questionStatuses'>> & { bases?: Partial<Record<ConfigSection, string>> }
+export type ConfigPatch = Partial<Pick<BoardConfig, 'project' | 'components' | 'statuses' | 'questionStatuses' | 'sizing'>> & { bases?: Partial<Record<ConfigSection, string>> }
 
 /** The board's own name, in the masthead and the browser tab. Fixed: the project's name is what varies. */
 export const BOARD_NAME = 'Requirements board'
@@ -178,17 +181,18 @@ export const DEFAULT_CONFIG: BoardConfig = {
     statuses: { state: 'healthy', problems: [], highWater: highestCode(DEFAULT_ITEM_STATUSES.map((d) => d.code)) },
     questionStatuses: { state: 'healthy', problems: [], highWater: highestCode(DEFAULT_QUESTION_STATUSES.map((d) => d.code)) },
   },
-  sectionState: { project: HEALTHY, components: HEALTHY },
+  sectionState: { project: HEALTHY, components: HEALTHY, sizing: HEALTHY },
   questionKinds: {},
   capture: null,
   voice: { descriptionWarnings: [] },
+  sizing: DEFAULT_SIZING,
 }
 
 /** A config file that can't be read: neutral defaults, except that the status lists are damaged and empty, never the built-in ones. */
 function unreadable(problem: string): BoardConfig {
   const damaged = { state: 'damaged' as const, problems: [problem], highWater: 0 }
   const section = sectionStateOf([problem])
-  return { ...DEFAULT_CONFIG, statuses: [], questionStatuses: [], statusState: { statuses: damaged, questionStatuses: damaged }, sectionState: { project: section, components: section }, revs: configRevs(null) }
+  return { ...DEFAULT_CONFIG, statuses: [], questionStatuses: [], statusState: { statuses: damaged, questionStatuses: damaged }, sectionState: { project: section, components: section, sizing: section }, revs: configRevs(null) }
 }
 
 export const DEFAULT_KIND_HELP: Record<QuestionKind, string> = {
@@ -247,7 +251,7 @@ export function parseConfig(text: string, recodes: readonly Recode[] = []): { co
       }
     }
   } else if (raw.components !== undefined) problems.push('components must be a list')
-  config.sectionState = { project: sectionStateOf(problems.slice(projectFrom, componentsFrom)), components: sectionStateOf(problems.slice(componentsFrom)) }
+  config.sectionState = { project: sectionStateOf(problems.slice(projectFrom, componentsFrom)), components: sectionStateOf(problems.slice(componentsFrom)), sizing: HEALTHY }
 
   if (Array.isArray(raw.screenshotApps)) {
     const seen = new Set<string>()
@@ -296,6 +300,9 @@ export function parseConfig(text: string, recodes: readonly Recode[] = []): { co
   config.questionKinds = wordings(raw.questionKinds, QUESTION_KINDS, 'questionKinds', problems)
   config.capture = raw.capture === undefined ? null : capture(raw.capture, config.screenshotApps, problems)
   config.voice = voice(raw.voice, problems)
+  const sizingFrom = problems.length
+  config.sizing = parseSizing(raw.sizing, problems)
+  config.sectionState = { ...config.sectionState, sizing: sectionStateOf(problems.slice(sizingFrom)) }
   return { config, problems }
 }
 

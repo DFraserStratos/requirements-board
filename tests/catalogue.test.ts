@@ -21,6 +21,7 @@ const item = (over: Partial<Item>): Item => ({
   sources: [],
   order: 1,
   swimlane: null,
+  size: null,
   related: [],
   artifacts: [],
   images: [],
@@ -212,6 +213,17 @@ describe('catalogue files', () => {
     expect(parseItem(text.replace('swimlane: Phase 2', 'swimlane: ""')).swimlane).toBeNull()
   })
 
+  it('round-trips size after swimlane, and writes nothing when there is none', () => {
+    expect(serialiseItem(item({}))).not.toContain('size')
+    const sized = item({ swimlane: 'MVP', size: '3d' })
+    const text = serialiseItem(sized)
+    expect(text).toContain('swimlane: MVP\nsize: 3d\nimages: []\n')
+    expect(parseItem(text)).toEqual(sized)
+    expect(parseItem(text.replace('size: 3d', 'size: " "')).size).toBeNull()
+    // A bare number is kept as its text; the check then says it can't be read.
+    expect(parseItem(text.replace('size: 3d', 'size: 3')).size).toBe('3')
+  })
+
   it('writes lanes after positions, one per line, only once there are any', () => {
     expect(serialiseLayout({ positions: {}, lanes: ['MVP', 'Phase 2'] })).toBe('{\n  "positions": {},\n  "lanes": [\n    "MVP",\n    "Phase 2"\n  ]\n}\n')
     expect(serialiseLayout({ positions: {}, lanes: [], firstLane: 'Backlog' })).toBe('{\n  "positions": {},\n  "firstLane": "Backlog"\n}\n')
@@ -234,6 +246,14 @@ describe('check rules', () => {
     expect(msgs([epic, feature, item({ swimlane: 'MVP' })], ['MVP']).some((m) => m.includes('swimlane'))).toBe(false)
     expect(msgs([epic, feature, item({ swimlane: 'Phase 9' })]).some((m) => m.includes('swimlane'))).toBe(false) // no lane list: not checked
     expect(hasErrors(checkCatalogue({ items: [epic, feature, item({ swimlane: 'Phase 9' })], questions: [], lanes: [] }))).toBe(false)
+  })
+
+  it('warns about a size it cannot read', () => {
+    const msgs = (size: string) => checkCatalogue({ items: [epic, feature, item({ size })], questions: [] }).map((i) => i.message)
+    expect(msgs('3d').some((m) => m.includes('size'))).toBe(false)
+    expect(msgs('M').some((m) => m.includes('size'))).toBe(false)
+    expect(msgs('six').find((m) => m.includes('size'))).toBe('size "six" can\'t be read: use hours (6h), days (3d) or a T-shirt size (XS, S, M, L, XL, XXL)')
+    expect(hasErrors(checkCatalogue({ items: [epic, feature, item({ size: 'six' })], questions: [] }))).toBe(false)
   })
 
   it('warns once per voice rule on a live description, never on Notes or a retired card', () => {

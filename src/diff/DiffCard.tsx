@@ -86,6 +86,7 @@ const ITEM_FIELDS: FieldDef<Item, ItemEntry>[] = [
   },
   { field: 'components', simple: true, label: 'Area', ...area<Item, ItemEntry>() },
   { field: 'swimlane', simple: true, label: 'Swimlane', cell: (_s, mine) => (mine.type === 'story' ? <LaneCell lane={mine.swimlane} /> : <Empty />) },
+  { field: 'size', simple: true, label: 'Size', cell: (_s, mine) => <PlainCell value={mine.size} /> },
   { field: 'order', simple: true, label: 'Position among its siblings', cell: (_s, mine) => <PlainCell value={mine.order} /> },
   { field: 'extra', label: 'Other details', cell: extra() },
 ]

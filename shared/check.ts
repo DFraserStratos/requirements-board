@@ -33,6 +33,7 @@ import { buildSourceIndex, citationProblems, resolveSource, spotExists, type Spo
 import { appKeys, componentNames, DEFAULT_CONFIG, voiceRegex, type BoardConfig } from './config.ts'
 import { STATUS_FIELDS, isAnswered, isRetired, removedStatus, statusCodes, type StatusKind } from './statuses.ts'
 import { stepState } from './steps.ts'
+import { sizeProblem } from './sizing.ts'
 import { ANCHOR_FORMATS, boxRect, isRegionId, looseText, matchSimpleSelector, normText, parseAnchor, rectWithin, type SvgElement } from './artifacts.ts'
 
 export const ID_PATTERNS = {
@@ -156,6 +157,10 @@ export function checkCatalogue({ items, questions, fileExists, linkOut, lanes, f
     if (it.swimlane !== null) {
       if (it.type !== 'story') warn(it.id, `swimlane "${it.swimlane}" is set on ${it.type === 'epic' ? 'an' : 'a'} ${it.type}; only stories sit in lanes, so the board ignores it`)
       else if (lanes && !lanes.includes(it.swimlane)) warn(it.id, `swimlane "${it.swimlane}" is not a lane on the board; add it on the Mapped board or fix the name`)
+    }
+    if (it.size !== null) {
+      const p = sizeProblem(it.size, config.sizing ?? DEFAULT_CONFIG.sizing)
+      if (p) warn(it.id, p)
     }
 
     for (const img of it.images) {

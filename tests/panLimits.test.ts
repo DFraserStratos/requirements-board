@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boundsOf, clampViewport, panExtent } from '../src/board/panLimits.ts'
+import { OPENING_ZOOM, boundsOf, clampViewport, openingViewport, panExtent } from '../src/board/panLimits.ts'
 
 const map = { x: 0, y: 0, w: 10_000, h: 2_000 }
 const pane = { w: 1200, h: 800, dock: 0 }
@@ -64,5 +64,21 @@ describe('clampViewport', () => {
     const vp = { x: 1e7, y: 1e7, zoom: 1 }
     expect(clampViewport(vp, null, pane)).toBe(vp)
     expect(clampViewport(vp, map, { w: 0, h: 0, dock: 0 })).toBe(vp)
+  })
+})
+
+describe('openingViewport', () => {
+  const pad = { top: 84, right: 24, bottom: 64, left: 24 }
+  it('opens a big map at a readable zoom with its top-left corner just inside the padding', () => {
+    const vp = openingViewport({ x: -40, y: 0, w: 10_000, h: 2_000 }, pane, pad)
+    expect(vp).toEqual({ x: 24 + 40 * OPENING_ZOOM, y: 84, zoom: OPENING_ZOOM })
+  })
+  it('keeps clear of the open panel', () => {
+    const vp = openingViewport(map, { ...pane, dock: 400 }, pad)
+    expect(vp).not.toBe('fit')
+    if (vp !== 'fit') expect(onScreen(vp).left).toBe(424)
+  })
+  it('fits a small map whole when that is still readable', () => {
+    expect(openingViewport({ x: 0, y: 0, w: 1_500, h: 600 }, pane, pad)).toBe('fit')
   })
 })

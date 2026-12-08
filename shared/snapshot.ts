@@ -17,6 +17,8 @@ export interface SnapshotInfo {
   boardVersion: string
   /** The project's name from board.config.json (empty when it has none). */
   project: string
+  /** True when it was taken with `--with-sizes`; otherwise every card's size was left out. */
+  sizes?: boolean
 }
 
 /** `catalogue.json` in a snapshot: the dev server's catalogue, plus where it came from. */

@@ -21,7 +21,7 @@ beforeAll(() => {
   scratch = mkdtempSync(join(tmpdir(), 'board-snapshot-'))
   catalogue = join(scratch, 'requirements')
   writeFixture(catalogue)
-  writeItem({ ...item({ id: 'US-01.1.1', type: 'story', parent: 'FT-01.1' }), images: [{ src: 'assets/US-01.1.1/screen.png', viewport: 'desktop' }] }, catalogue)
+  writeItem({ ...item({ id: 'US-01.1.1', type: 'story', parent: 'FT-01.1' }), images: [{ src: 'assets/US-01.1.1/screen.png', viewport: 'desktop' }], size: '3d' }, catalogue)
   mkdirSync(join(catalogue, 'assets', 'US-01.1.1'), { recursive: true })
   writeFileSync(join(catalogue, 'assets', 'US-01.1.1', 'screen.png'), 'png')
   writeFileSync(join(catalogue, 'assets', 'US-01.1.1', '.DS_Store'), 'junk')
@@ -72,8 +72,17 @@ describe('writeSnapshotData', () => {
     expect(json.artifacts['AR-01']?.meta.format).toBe('svg')
     expect(json.issues).toEqual([])
     expect(json.epoch).toBe('')
-    expect(json.snapshot).toEqual({ takenAt: '2026-11-25T00:00:00.000Z', commit: null, dirty: false, boardVersion: '9.9.9', project: 'Fixture project' })
+    expect(json.snapshot).toEqual({ takenAt: '2026-11-25T00:00:00.000Z', commit: null, dirty: false, boardVersion: '9.9.9', sizes: false, project: 'Fixture project' })
     expect(json.assets['assets/US-01.1.1/screen.png']).toMatch(/^[0-9a-f]{40}$/)
+  })
+
+  it('leaves sizes out unless asked for them', () => {
+    const json = JSON.parse(readFileSync(join(site, SNAPSHOT_DATA), 'utf8')) as StaticCatalogue
+    expect(Object.values(json.items).every((r) => r.data.size === null)).toBe(true)
+    expect(readFileSync(join(site, SNAPSHOT_DATA), 'utf8')).not.toContain('"3d"')
+    const withSizes = staticCatalogue(catalogue, { takenAt: '2026-11-25T00:00:00.000Z', commit: null, dirty: false, boardVersion: '9.9.9', sizes: true })
+    expect(withSizes.items['US-01.1.1']!.data.size).toBe('3d')
+    expect(withSizes.snapshot.sizes).toBe(true)
   })
 
   it('copies screenshots where assetUrl finds them, junk left out', () => {

@@ -23,6 +23,7 @@ export const item = (over: Partial<Item> & Pick<Item, 'id'>): Item => ({
   sources: [],
   order: 1,
   swimlane: null,
+  size: null,
   related: [],
   artifacts: [],
   images: [],

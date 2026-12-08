@@ -12,7 +12,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import type { Artifact, ArtifactKind, ArtifactStatus, Box, Citation, ImageRef, Item, ItemStatus, ItemType, Question, QuestionKind, QuestionStatus, Region, Step, StepBalance, StepMove, Viewport } from './types.ts'
 
 const FENCE = '---'
-export const ITEM_KEYS = ['id', 'type', 'parent', 'title', 'status', 'components', 'sources', 'order', 'swimlane', 'related', 'artifacts', 'images']
+export const ITEM_KEYS = ['id', 'type', 'parent', 'title', 'status', 'components', 'sources', 'order', 'swimlane', 'size', 'related', 'artifacts', 'images']
 export const QUESTION_KEYS = ['id', 'kind', 'title', 'status', 'owner', 'affects', 'sources']
 export const ACCEPTANCE_HEADING = '## Acceptance criteria'
 export const TECHNICAL_HEADING = '## Technical discussion'
@@ -133,6 +133,7 @@ export function toItem(
     sources: strList(meta.sources),
     order: Number.isFinite(order) ? order : 0,
     swimlane: meta.swimlane === null || meta.swimlane === undefined || str(meta.swimlane).trim() === '' ? null : str(meta.swimlane).trim(),
+    size: meta.size === null || meta.size === undefined || str(meta.size).trim() === '' ? null : str(meta.size).trim(),
     related: strList(meta.related).map((r) => r.trim()),
     artifacts: strList(meta.artifacts).map((r) => r.trim()),
     images: images(meta.images),
@@ -230,7 +231,7 @@ export function lintFrontmatter(text: string): string[] {
     if (kept.some((s) => s.includes(lost))) continue
     out.push(`unquoted "#" in \`${line.trim()}\` starts a YAML comment, so the rest is dropped; quote the value`)
   }
-  for (const key of ['title', 'owner', 'swimlane']) {
+  for (const key of ['title', 'owner', 'swimlane', 'size']) {
     const v = parts.meta[key]
     if (v !== undefined && v !== null && typeof v !== 'string') out.push(`${key} was read as a ${typeof v} (${String(v)}); quote it to keep it exactly`)
   }
@@ -309,6 +310,7 @@ export function itemMeta(item: Item): Record<string, unknown> {
   meta.sources = item.sources
   meta.order = item.order
   if (item.swimlane) meta.swimlane = item.swimlane
+  if (item.size) meta.size = item.size
   if (item.related.length) meta.related = item.related
   if (item.artifacts?.length) meta.artifacts = item.artifacts
   meta.images = item.images.map((i) => {

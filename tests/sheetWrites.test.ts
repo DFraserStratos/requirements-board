@@ -75,9 +75,9 @@ describe('Keep mine in Settings (R-45)', () => {
 
 describe('how the project and components sections read (B06-Q4)', () => {
   it('a section read with problems is damaged; the others are healthy', () => {
-    expect(parseConfig(JSON.stringify({ project: { name: 'P' }, components: [{ name: 'Core' }] })).config.sectionState).toEqual({ project: { state: 'healthy', problems: [] }, components: { state: 'healthy', problems: [] } })
+    expect(parseConfig(JSON.stringify({ project: { name: 'P' }, components: [{ name: 'Core' }] })).config.sectionState).toEqual({ project: { state: 'healthy', problems: [] }, components: { state: 'healthy', problems: [] }, sizing: { state: 'healthy', problems: [] } })
     const bad = parseConfig(JSON.stringify({ project: 'P', components: 'Core' })).config.sectionState
-    expect(bad).toEqual({ project: { state: 'damaged', problems: ['project must be an object'] }, components: { state: 'damaged', problems: ['components must be a list'] } })
+    expect(bad).toEqual({ project: { state: 'damaged', problems: ['project must be an object'] }, components: { state: 'damaged', problems: ['components must be a list'] }, sizing: { state: 'healthy', problems: [] } })
   })
 })
 

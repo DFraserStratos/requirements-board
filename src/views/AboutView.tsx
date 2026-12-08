@@ -498,6 +498,12 @@ function Anatomy() {
           </p>
         </div>
         <div className="about-tile">
+          <h3>Sizing</h3>
+          <p>
+            <Link to="/sizing">Sizing</Link> is for a team sizing together on a shared screen. Pick what you are sizing (epics, features or stories), the unit (hours, days or T-shirt sizes) and, if you like, one lane, which only hides the rows with no stories in it. Click a row and its card opens on the right with the size pad (its stories are links that open there too): a button per size, numbered for the keys <kbd>1</kbd> to <kbd>9</kbd>, and a box for any other. A pick saves at once to the card's <code>size</code>, as entered (<code>6h</code>, <code>3d</code>, <code>M</code>), and stays on the card; <kbd>j</kbd> and <kbd>k</kbd> or Back and Next move on when the room is ready. A size is the card's own: nothing adds up into it, and a feature sized at 5 days reads 5 days whatever lanes its stories are in. The foot adds the sizes at the level you picked for the rows shown, parent rows show what their sized children at that level add to, and with every lane shown each lane gets its own total (a card counts in each lane it has stories in, so these can add to more). T-shirt sizes count as the days set under Sizing in Settings. <em>Large text</em> is for the projector. A snapshot leaves sizes out unless taken with <code>--with-sizes</code>.
+          </p>
+        </div>
+        <div className="about-tile">
           <h3>Outline and checks</h3>
           <p>
             <Link to="/outline">Outline</Link> lists everything as a document, ready to read top to bottom; a card no epic reaches (its parent missing, or in a parent cycle) is listed in a last group, Not under an epic, so nothing counted is hidden. The masthead stays clear while all is well. A pill appears only when something needs attention: amber <em>Offline</em> when the board has lost its server (card moves are kept and sent when it answers again, and the pill then offers a reload), red when a file is wrong, a card move didn’t save or a part of the page failed to show. Click it to see why. The checks also note when a description carries history that belongs in Notes, by the patterns listed under <code>voice</code> in <code>board.config.json</code>; notes never raise the pill, and Settings lists them under Checks.

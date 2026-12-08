@@ -332,12 +332,23 @@ describe('Settings sections carry their own base (R-45 server half, REQ-06)', ()
   it('the snapshot and config events carry a rev per section', () => {
     const a = api()
     const snap = call(a, 'GET', '/api/catalogue') as { config: { revs: Record<string, string> } }
-    expect(Object.keys(snap.config.revs).sort()).toEqual(['components', 'project', 'questionStatuses', 'statuses'])
+    expect(Object.keys(snap.config.revs).sort()).toEqual(['components', 'project', 'questionStatuses', 'sizing', 'statuses'])
     const base = snap.config.revs
     call(a, 'PUT', '/api/config', { components: [{ name: 'Core' }], bases: { components: base.components } })
     const ev = events.find((e) => e.kind === 'config') as { config: { revs: Record<string, string> } }
     expect(ev.config.revs.components).not.toBe(base.components)
     expect(ev.config.revs.statuses).toBe(base.statuses)
+  })
+
+  it('saves the sizing section, and refuses one it cannot read in full', () => {
+    const a = api()
+    const base = a.getState().config.revs
+    const bad = refusal(() => call(a, 'PUT', '/api/config', { sizing: { hoursPerDay: 8, tshirt: [{ label: 'S', days: 1 }, { label: 'S', days: 2 }] }, bases: { sizing: base.sizing } }))
+    expect(bad.status).toBe(422)
+    expect(refusal(() => call(a, 'PUT', '/api/config', { sizing: { hoursPerDay: 8, tshirt: [] }, bases: { sizing: base.sizing } })).status).toBe(422)
+    call(a, 'PUT', '/api/config', { sizing: { hoursPerDay: 7.5, tshirt: [{ label: 'S', days: 1 }, { label: 'L', days: 4 }] }, bases: { sizing: base.sizing } })
+    expect(a.getState().config.sizing).toEqual({ hoursPerDay: 7.5, tshirt: [{ label: 'S', days: 1 }, { label: 'L', days: 4 }] })
+    expect(JSON.parse(readFileSync(configPath(root), 'utf8')).sizing.tshirt).toHaveLength(2)
   })
 
   it('two writes to one section from one base: the second is a conflict with the section as it is now; another section still saves', () => {

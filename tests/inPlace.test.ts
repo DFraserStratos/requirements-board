@@ -164,6 +164,7 @@ describe('item saves in place (REQ-09, REQ-11)', () => {
     expect(changedLines(HAND, edit(HAND, { status: '4' }))).toEqual(['status: 4'])
     expect(edit(HAND, { components: ['Scheduling', 'Billing'] })).toBe(HAND.replace('[Scheduling]', '[Scheduling, Billing]'))
     expect(edit(HAND, { swimlane: 'MVP' })).toBe(HAND.replace('order: 6\n', 'order: 6\nswimlane: MVP\n'))
+    expect(edit(HAND, { size: '3d' })).toBe(HAND.replace('order: 6\n', 'order: 6\nsize: 3d\n'))
     expect(edit(HAND, { parent: null })).toBe(HAND.replace('parent: FT-01.1\n', ''))
   })
 

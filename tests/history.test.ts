@@ -19,6 +19,13 @@ describe('diffItems', () => {
     ])
     expect(diffItems(a, { ...a })).toEqual([])
   })
+
+  it('names a size change, and reads a snapshot saved before sizes existed as unsized', () => {
+    const a = item({ id: 'US-01.1.1' })
+    expect(diffItems(a, { ...a, size: '3d' })).toEqual([{ field: 'size', from: null, to: '3d' }])
+    const { size: _gone, ...old } = a
+    expect(diffItems(old as typeof a, a)).toEqual([])
+  })
 })
 
 describe('lineDiff', () => {

@@ -3,10 +3,10 @@
  * Pages, Cloudflare Pages, any static host, ideally behind a sign-in). Readers browse everything and
  * keep answers, comments and suggested edits in their browser, then download them as a file to send
  * back (`src/responses/`).
- *   npm run snapshot -- --out "<folder>"
+ *   npm run snapshot -- --out "<folder>" [--with-sizes]
  * A relative --out is read from the folder the command was run from. The folder must be new, empty, or
  * an earlier snapshot, which is replaced whole. The catalogue is taken as it is on disk, uncommitted
- * changes included (the snapshot says so).
+ * changes included (the snapshot says so). Cards' sizes are left out unless --with-sizes is given.
  */
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -40,7 +40,7 @@ try {
 
   console.log('Writing the catalogue, screenshots and artifact files...')
   const { commit, dirty } = gitState(REQUIREMENTS_DIR)
-  const data = staticCatalogue(REQUIREMENTS_DIR, { takenAt: new Date().toISOString(), commit, dirty, boardVersion: boardVersion(BOARD_DIR) })
+  const data = staticCatalogue(REQUIREMENTS_DIR, { takenAt: new Date().toISOString(), commit, dirty, boardVersion: boardVersion(BOARD_DIR), sizes: argv.includes('--with-sizes') })
   const written = writeSnapshotData(REQUIREMENTS_DIR, work, data)
 
   if (existsSync(out)) rmSync(out, { recursive: true, force: true })
@@ -50,6 +50,7 @@ try {
   const mb = (size.bytes / 1024 / 1024).toFixed(0)
   console.log(`\nWrote a snapshot to ${shown(out)}: ${size.files} files, ${mb} MB.`)
   console.log(`  ${Object.keys(data.items).length} cards, ${Object.keys(data.questions).length} outstanding items, ${Object.keys(data.artifacts).length} artifacts (${written.artifactFiles} files), ${written.screenshots} screenshots.`)
+  console.log(data.snapshot.sizes ? '  With sizes: the Sizing tab is in it, read-only.' : '  Without sizes (add --with-sizes to include them and the Sizing tab).')
   console.log(`  Taken from ${commit ? `commit ${commit.slice(0, 12)}` : 'outside git'}${dirty ? ', with uncommitted catalogue changes' : ''}.`)
   if (written.missing.length) console.warn(`  Artifact files not found (shown as missing): ${written.missing.join(', ')}`)
   if (size.large.length) console.warn(`  Over 25 MB, too big for Cloudflare Pages: ${size.large.join(', ')}`)

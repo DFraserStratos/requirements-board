@@ -1,27 +1,19 @@
 import { ChevronDown, ChevronRight, ImageIcon, MessageCircleQuestion, Search } from 'lucide-react'
 import { Fragment, useMemo, useState, type KeyboardEvent } from 'react'
-import { compareIds } from '../../shared/ids.ts'
 import { statusClasses } from '../../shared/statuses.ts'
 import type { Item } from '../../shared/types.ts'
 import { Glyph, Highlight, StatusLabel, TypeIcon } from '../components/bits.tsx'
 import { useOpen } from '../nav.ts'
-import { isString, readJson, writeJson } from '../storage.ts'
-import { descendantsOf, matchesFilters, openQuestionsFor, useShownIndex, useView, type Index } from '../store.ts'
+import { writeJson } from '../storage.ts'
+import { descendantsOf, openQuestionsFor, useShownIndex, useView, type Index } from '../store.ts'
+import { readFolds, searchMatches, treeRows, unplacedRoots } from './outlineRows.ts'
 import { typeClass } from '../vocab.ts'
 
 const COLLAPSE_KEY = 'requirements-board:outline-collapsed'
 const FOLD_WHILE_SEARCHING = 'Search shows every match open; clear the search to fold rows'
 /** Folded rows by card ID; a saved value that is not a list of IDs keeps only its IDs (`storage.ts`). */
-export function readCollapsed(): Set<string> {
-  return readJson(COLLAPSE_KEY, "Outline's folded rows", new Set<string>(), (raw, bad) => {
-    if (!Array.isArray(raw)) {
-      bad()
-      return new Set<string>()
-    }
-    if (!raw.every(isString)) bad()
-    return new Set(raw.filter(isString))
-  })
-}
+export const readCollapsed = () => readFolds(COLLAPSE_KEY, "Outline's folded rows")
+export { unplacedRoots }
 
 export function OutlineView() {
   // As shown: with the Retired toggle off, retired cards and everything under them are out of the tree and its counts.
@@ -36,38 +28,9 @@ export function OutlineView() {
 
   const query = view.search.trim()
   // While searching, show matches and their ancestors, fully expanded.
-  const visible = useMemo(() => {
-    if (!query) return null
-    const keep = new Set<string>()
-    for (const it of index.items) {
-      if (!matchesFilters(it, { ...view, statuses: [], components: [], types: [], onlyWithQuestions: false }, index)) continue
-      let cur: Item | undefined = it
-      while (cur && !keep.has(cur.id)) {
-        keep.add(cur.id)
-        cur = cur.parent ? index.byId.get(cur.parent) : undefined
-      }
-    }
-    return keep
-  }, [query, index, view])
-
+  const visible = useMemo(() => searchMatches(index, view, query), [query, index, view])
   const searching = !!visible
-  const unplaced = useMemo(() => unplacedRoots(index), [index])
-  const rows: { item: Item; depth: number; reason?: string }[] = []
-  // Each card once, whatever parent cycles the data holds.
-  const listed = new Set<string>()
-  const walk = (list: Item[], depth: number) => {
-    for (const it of list) {
-      if (listed.has(it.id) || (visible && !visible.has(it.id))) continue
-      listed.add(it.id)
-      rows.push({ item: it, depth, reason: depth === 0 ? unplaced.reasons.get(it.id) : undefined })
-      if (visible || !collapsed.has(it.id)) walk(index.children.get(it.id) ?? [], depth + 1)
-    }
-  }
-  walk(index.epics, 0)
-  // Cards no epic reaches (FINDINGS R-122): a final group, each root with its reason and the cards
-  // under it beneath it as usual, so the header's counts and search cover every card.
-  const groupStart = rows.length
-  walk(unplaced.roots, 0)
+  const { rows, groupStart } = treeRows(index, { keep: visible ? (it) => visible.has(it.id) : undefined, collapsed, unfold: searching })
 
   const toggle = (id: string) => {
     const next = new Set(collapsed)
@@ -185,50 +148,6 @@ export function OutlineView() {
       </div>
     </div>
   )
-}
-
-/**
- * The cards the epic tree does not reach, as the roots of the Outline's final group, each with why:
- * a non-epic with no parent, a parent that does not exist, then members of a parent cycle (lowest
- * ID first, one per cycle; the rest of the cycle hangs under it). Cards under these follow them.
- */
-export function unplacedRoots(index: Index): { roots: Item[]; reasons: Map<string, string> } {
-  const reached = new Set<string>()
-  const reach = (list: Item[]) => {
-    for (const it of list) {
-      if (reached.has(it.id)) continue
-      reached.add(it.id)
-      reach(index.children.get(it.id) ?? [])
-    }
-  }
-  reach(index.epics)
-  const roots: Item[] = []
-  const reasons = new Map<string, string>()
-  const left = index.items.filter((i) => !reached.has(i.id)).sort((a, b) => compareIds(a.id, b.id))
-  for (const it of left) {
-    if (it.parent && index.byId.has(it.parent)) continue
-    roots.push(it)
-    reasons.set(it.id, it.parent ? `parent ${it.parent} does not exist` : it.type === 'epic' ? 'not under an epic' : 'no parent')
-    reach([it])
-  }
-  // What is left hangs, at some remove, from a parent cycle: root each cycle at its lowest ID; the
-  // cards under it (a tail off the cycle included) follow it.
-  for (const it of left) {
-    if (reached.has(it.id)) continue
-    const path: string[] = []
-    let cur: Item | undefined = it
-    while (cur && !path.includes(cur.id)) {
-      path.push(cur.id)
-      cur = cur.parent ? index.byId.get(cur.parent) : undefined
-    }
-    if (!cur) continue // cannot happen: everything left has a parent that exists
-    const members = path.slice(path.indexOf(cur.id)).sort(compareIds)
-    const root = index.byId.get(members[0]!)!
-    roots.push(root)
-    reasons.set(root.id, 'in a parent cycle')
-    reach([root])
-  }
-  return { roots, reasons }
 }
 
 function OutlineRow({

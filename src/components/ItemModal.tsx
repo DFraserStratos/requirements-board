@@ -24,8 +24,11 @@ import { useEditableRecord } from './useEditableRecord.ts'
 import { SNAPSHOT } from '../snapshot.ts'
 import { RespondButtons, RespondSection, useRespond } from '../responses/Respond.tsx'
 
-/** An item's sheet: a modal over Outline and Outstanding items, the docked side panel on the board. */
-export function ItemModal({ id, docked = false }: { id: string; docked?: boolean }) {
+/**
+ * An item's sheet: a modal over Outline and Outstanding items, the docked side panel on the board and
+ * on Sizing. Sizing adds a `pad` pinned above the footer (shown while the card is read, not edited).
+ */
+export function ItemModal({ id, docked = false, pad }: { id: string; docked?: boolean; pad?: ReactNode }) {
   const rec = useCatalogue((s) => s.items[id])
   const saveItem = useCatalogue((s) => s.saveItem)
   const adoptItem = useCatalogue((s) => s.adoptItem)
@@ -187,6 +190,7 @@ export function ItemModal({ id, docked = false }: { id: string; docked?: boolean
           />
         )}
       </div>
+      {pad && !ed.editing && view === 'card' && !confirm && <div className="sheet-pad">{pad}</div>}
       <footer className="sheet-foot">
         {SNAPSHOT ? (
           // A snapshot reads only: no history (it needs git), no status changes, no edits; the reader responds instead.
@@ -269,6 +273,7 @@ function normalise(it: Item): Item {
     ...it,
     title: it.title.trim(),
     swimlane: it.swimlane?.trim() || null,
+    size: it.size?.trim() || null,
     sources: it.sources.map((s) => s.trim()).filter(Boolean),
     related: [...new Set(it.related.map((r) => r.trim()).filter((r) => r && r !== it.id))],
     images: it.images.filter((i) => i.src.trim()),
@@ -636,6 +641,10 @@ function EditForm({ draft, set, index }: { draft: Item; set: (p: Partial<Item>) 
             </select>
           </label>
         )}
+        <label className="field">
+          <span>Size</span>
+          <input className="input" value={draft.size ?? ''} placeholder="6h, 3d or M" onChange={(e) => set({ size: e.target.value || null })} />
+        </label>
       </div>
       <div className="field">
         <span>Components</span>

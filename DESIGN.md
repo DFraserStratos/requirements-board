@@ -523,6 +523,32 @@ the catalogue. Laptop first: the width goes to the two columns, the controls to 
   one tab never undoes another tab's, and shows in the other tabs at once.
 - Outside git, the tab says there is nothing to compare and how to start.
 
+## Sizing
+
+A team sizes together on a shared screen, so the tab reads from across a room and the room stays in
+control. It is the Outline's list with a size column, the card docked on the **right** (it narrows
+the list; the board's left dock floats over the map instead), and a running total pinned under the
+list.
+
+- **Three choices, never guessed, on one line with the search:** Size (Epics, Features, Stories) and
+  In (Hours, Days, T-shirt) as segmented `mode-switch` groups, Lane (All lanes or one; it only hides
+  rows) as a select, since lane names run long. Expand all, Collapse to epics and Large text are icon
+  buttons at the end. When the list is narrow the groups' quiet labels drop out.
+- **The size cell:** at the picked level a size is a teal-tint chip as entered (`3d`, `M`), an
+  unsized row a dashed "Size". A parent row shows what its sized children at the level add to, grey,
+  in the unit. A row below the level shows its own size only if it has one, on paper grey. A size
+  that can't be read is amber and left out of the total.
+- **Nothing is clever.** A size is the item's own: no roll-up into it, no split across lanes, no
+  override. Lane totals count a card in each lane it has stories in, and say they can overlap.
+- **The pad** is pinned above the sheet's footer while the card is read: the size as entered (and in
+  the unit, when it was entered in another), a button per size with its key number (1 to 9), a box
+  for anything else, Clear, and Back and Next. A pick saves at once, like the status menu, and
+  **never moves on**: the room says when.
+- **The sheet's stories are links**, as on every sheet: each opens in the panel, staying on Sizing.
+- **The foot:** the total large, in hours or days (T-shirt reads in days); "n of m sized" with a thin
+  teal bar; in T-shirt mode the count at each size; a total per lane when every lane is shown.
+- **Large text** zooms the list, the foot and the card for the projector.
+
 ## Settings
 
 The page opens on **Project**: the project's name and its accent colour, as a row of round swatches

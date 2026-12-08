@@ -62,6 +62,8 @@ export interface Item {
   order: number
   /** Stories only: the Mapped board's swim lane, by name (one of `Layout.lanes`), or null for the unnamed first lane. */
   swimlane: string | null
+  /** The room's estimate, as entered: hours (`6h`), days (`3d`) or a T-shirt label from `sizing` in `board.config.json` (`M`). Null when not sized. */
+  size: string | null
   /** Items this one is related to, by ID (epics, features, stories). Stored on one side, shown on both. */
   related: string[]
   /** Artifacts this item points at: `AR-01`, or `AR-01#region` for a spot inside one. Shown on both sides. */

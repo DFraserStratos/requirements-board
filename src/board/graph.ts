@@ -127,7 +127,7 @@ export function buildEdges(g: GraphInput, { mapped = false } = {}): Edge[] {
       sourceHandle: spine && parent.type === 'feature' ? 'ls' : undefined,
       targetHandle: spine ? 'l' : undefined,
       type: mapped && it.type === 'feature' ? 'rise' : 'smoothstep',
-      // Mapped: beneath the lane rules (zIndex -1), so a lane still reads as one unbroken band.
+      // Mapped: over the lane bands (zIndex -3), whose paper stock would hide them, and under the cards.
       ...(mapped && { zIndex: -2 }),
       pathOptions: { offset: spine ? 18 : 12, borderRadius: 10 },
       className: lit ? 'lit' : dim ? 'dim' : '',

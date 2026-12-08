@@ -12,7 +12,7 @@ export type RecordKind = 'item' | 'question' | 'artifact'
 
 /** The fields a patch may set, per kind. `id` and an item's `type` may be sent only unchanged. */
 export const PATCH_FIELDS: Record<RecordKind, readonly string[]> = {
-  item: ['title', 'status', 'components', 'sources', 'order', 'swimlane', 'related', 'artifacts', 'images', 'parent', 'description', 'acceptance', 'technical', 'notes', 'extra'],
+  item: ['title', 'status', 'components', 'sources', 'order', 'swimlane', 'size', 'related', 'artifacts', 'images', 'parent', 'description', 'acceptance', 'technical', 'notes', 'extra'],
   question: ['kind', 'title', 'status', 'owner', 'affects', 'sources', 'question', 'answer', 'extra'],
   artifact: ['title', 'kind', 'status', 'supersededBy', 'date', 'author', 'components', 'sources', 'description'],
 }

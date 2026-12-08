@@ -49,6 +49,25 @@ export function panExtent(b: Bounds, zoom: number, pane: Pane): CoordinateExtent
   ]
 }
 
+/** The zoom a board with no saved viewport opens at when the whole map would be too small to read. */
+export const OPENING_ZOOM = 0.75
+/** The least zoom at which a whole-map fit is still readable (card titles and excerpts, not just epic names). */
+const READABLE_FIT = 0.5
+
+/**
+ * Where a board with no saved viewport opens: fitted whole (`'fit'`) when that is readable, else at
+ * `OPENING_ZOOM` with the map's top-left corner (the first lane's first epic) just inside `pad`, the
+ * screen pixels the toolbar and the open panel cover. A first-time reader sees readable cards, not a
+ * speck of the whole catalogue.
+ */
+export function openingViewport(b: Bounds, pane: Pane, pad: { top: number; right: number; bottom: number; left: number }): Viewport | 'fit' {
+  const visW = Math.max(0, pane.w - pane.dock - pad.left - pad.right)
+  const visH = Math.max(0, pane.h - pad.top - pad.bottom)
+  const fit = Math.min(visW / b.w, visH / b.h)
+  if (fit >= READABLE_FIT) return 'fit'
+  return { x: pane.dock + pad.left - b.x * OPENING_ZOOM, y: pad.top - b.y * OPENING_ZOOM, zoom: OPENING_ZOOM }
+}
+
 /** Keep one axis of the pane (flow start `v`, flow length `len`) inside [lo, hi]; centred when it cannot fit, as d3-zoom does. */
 const clampAxis = (v: number, len: number, lo: number, hi: number) => (hi - lo < len ? (lo + hi - len) / 2 : Math.min(Math.max(v, lo), hi - len))
 

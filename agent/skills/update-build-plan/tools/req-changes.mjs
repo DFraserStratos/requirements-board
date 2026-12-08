@@ -80,7 +80,7 @@ export function requirementChanges({ cwd, from, to = null, layouts = LAYOUTS }) 
 
 // Fields and markup that are not requirement substance: links to evidence and other items, ordering,
 // board lanes and screenshots. An item that changed only in these needs no re-grading.
-export const COSMETIC_FIELDS = ['artifacts', 'related', 'sources', 'order', 'swimlane', 'images']
+export const COSMETIC_FIELDS = ['artifacts', 'related', 'sources', 'order', 'swimlane', 'size', 'images']
 
 /**
  * An item or question's text with cosmetic front-matter fields and link markup taken out. Its status

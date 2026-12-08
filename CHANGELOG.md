@@ -2,6 +2,22 @@
 
 Bump `version` in `package.json` and add an entry here before each kit export.
 
+## 1.32.0 · 2026-12-08
+
+- **Sizing.** A new **Sizing** tab for sizing together on a shared screen: the Outline's list with a size column, the card docked on the right with a size pad, and a running total under the list. Pick the level (epics, features or stories), the unit (hours, days or T-shirt) and a lane, which only hides rows. A pick saves at once and never moves on; `j` and `k`, or Back and Next, move between items at the level, and `1` to `9` pick a size. The total adds the sizes at the picked level for the rows shown; parent rows show their sized children's subtotal; with every lane shown, each lane has its own total. Large text zooms the page for a projector.
+- **A `size` field.** Any item may carry `size`, as entered: hours (`6h`), days (`3d`) or a T-shirt label (`M`). One living value; the card's History reads "Size 3d to 5d". The check warns on one it can't read. The Diff review and the edit form show it. The build-plan tools treat a size change as cosmetic.
+- **Sizing in Settings.** `sizing` in `board.config.json` holds the hours in a working day (default 8) and the T-shirt sizes with the days each counts as (default XS ½, S 1, M 3, L 5, XL 10, XXL 20); Settings edits it.
+- **Sizes stay internal.** `npm run snapshot` leaves every card's size out, and the snapshot has no Sizing tab, unless it is run with `--with-sizes`.
+- The Outline's rows come from `src/views/outlineRows.ts`, shared with Sizing. `PanelResizer` takes `side`, and `ItemModal` takes `pad`.
+
+## 1.31.2 · 2026-12-03
+
+- **Lineage lines show over coloured lanes.** In Mapped, an open card's lineage lines are drawn over the lanes' paper stocks again (lanes now sit at zIndex -3, under the lines at -2), instead of hidden behind every coloured band.
+
+## 1.31.1 · 2026-12-01
+
+- **A first visit opens readable.** With no saved viewport (a first visit, a new browser, a hosted snapshot), a board too big to read when fitted whole opens at zoom 0.75 with the map's top-left corner (the first lane's first epic) just clear of the toolbar, instead of fitted to a speck. A map that fits at zoom 0.5 or closer still opens fitted whole. The rule is `openingViewport` in `src/board/panLimits.ts`.
+
 ## 1.31.0 · 2026-11-30
 
 - **Pick a lane's colour.** Press a lane header's swatch (or **Colour** in the lane's menu) to pick its paper stock: **Default**, named with the stock its place gives it, or any of twelve stocks, the eight defaults plus mint, peach, periwinkle and sand, which are only ever picked. A pick saves at once to `laneColours` in `board-layout.json` (by lane name, the first lane's by its name; `PUT /api/layout` takes it as a patch, null back to Default, with no `lanesRev`), follows the lane through a rename and goes with a merge or a removal. A value that is not a stock is refused, or, in the file, reported and dropped by the next save.

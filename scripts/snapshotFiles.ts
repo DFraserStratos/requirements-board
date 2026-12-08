@@ -42,10 +42,14 @@ export function gitState(root: string): { commit: string | null; dirty: boolean 
   }
 }
 
-/** The catalogue as the dev server serves it, without its check output, and the snapshot's facts. */
+/**
+ * The catalogue as the dev server serves it, without its check output, and the snapshot's facts.
+ * Sizes are the team's own estimate: left out of every card unless `info.sizes` asks for them.
+ */
 export function staticCatalogue(root: string, info: Omit<SnapshotInfo, 'project'>): StaticCatalogue {
   const snap = createCatalogueApi(root).handle({ method: 'GET', path: '/api/catalogue' }) as CatalogueSnapshot
-  return { ...snap, epoch: '', seq: 0, issues: [], snapshot: { ...info, project: snap.config.project.name ?? '' } }
+  const items = info.sizes ? snap.items : Object.fromEntries(Object.entries(snap.items).map(([id, rec]) => [id, { ...rec, data: { ...rec.data, size: null } }]))
+  return { ...snap, items, epoch: '', seq: 0, issues: [], snapshot: { ...info, sizes: !!info.sizes, project: snap.config.project.name ?? '' } }
 }
 
 export interface Written {

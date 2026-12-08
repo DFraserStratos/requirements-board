@@ -34,7 +34,7 @@ export default defineConfig({
     // `artifacts-real.spec.ts` is this project's own content checks (not in a shared kit).
     ...(REAL ? [{ name: 'real', testMatch: ['board-edges.spec.ts', 'artifact-regions.spec.ts', 'artifacts-real.spec.ts'], use: { baseURL: `http://localhost:${REAL_PORT}` } }] : []),
     // One worker: every fixture spec resets the same folder, so two at once would race.
-    { name: 'fixture', testMatch: ['board-mapped.spec.ts', 'board-canvas.spec.ts', 'status-picker.spec.ts', 'question-delete.spec.ts', 'question-answer.spec.ts', 'question-step.spec.ts', 'board-search.spec.ts', 'item-links.spec.ts', 'item-delete.spec.ts', 'artifacts.spec.ts', 'sources.spec.ts', 'settings.spec.ts', 'diff.spec.ts', 'origin.spec.ts', 'bad-data.spec.ts', 'one-rule.spec.ts', 'edit-sheets.spec.ts'], workers: 1, use: { baseURL: `http://localhost:${FIXTURE_PORT}` } },
+    { name: 'fixture', testMatch: ['board-mapped.spec.ts', 'board-canvas.spec.ts', 'status-picker.spec.ts', 'question-delete.spec.ts', 'question-answer.spec.ts', 'question-step.spec.ts', 'board-search.spec.ts', 'item-links.spec.ts', 'item-delete.spec.ts', 'artifacts.spec.ts', 'sources.spec.ts', 'settings.spec.ts', 'diff.spec.ts', 'origin.spec.ts', 'bad-data.spec.ts', 'one-rule.spec.ts', 'edit-sheets.spec.ts', 'sizing.spec.ts'], workers: 1, use: { baseURL: `http://localhost:${FIXTURE_PORT}` } },
     // Served at the host's root; its URLs are relative, so a sub-path host serves it the same way.
     { name: 'snapshot', testMatch: ['snapshot.spec.ts'], workers: 1, use: { baseURL: `http://localhost:${SNAPSHOT_PORT}/` } },
   ],

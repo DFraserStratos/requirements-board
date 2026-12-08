@@ -23,14 +23,14 @@ export function writePanel(key: string, w: number) {
   }
 }
 
-/** The divider between a docked panel and what sits beside it: drag, arrow keys, or double-click to reset to a third. */
-export function PanelResizer({ width, onChange, label = 'Resize the item panel' }: { width: number; onChange: (w: number) => void; label?: string }) {
+/** The divider between a docked panel and what sits beside it: drag, arrow keys, or double-click to reset to a third. `side` is where the panel docks. */
+export function PanelResizer({ width, onChange, label = 'Resize the item panel', side = 'left' }: { width: number; onChange: (w: number) => void; label?: string; side?: 'left' | 'right' }) {
   const start = (e: ReactPointerEvent<HTMLDivElement>) => {
     const el = e.currentTarget
     const split = el.parentElement!.getBoundingClientRect()
     el.setPointerCapture(e.pointerId)
     el.classList.add('dragging')
-    const move = (ev: PointerEvent) => onChange(clampPanel(((ev.clientX - split.left) / split.width) * 100))
+    const move = (ev: PointerEvent) => onChange(clampPanel(((side === 'left' ? ev.clientX - split.left : split.right - ev.clientX) / split.width) * 100))
     const up = () => {
       el.classList.remove('dragging')
       el.removeEventListener('pointermove', move)
@@ -43,7 +43,7 @@ export function PanelResizer({ width, onChange, label = 'Resize the item panel' 
   }
   return (
     <div
-      className="dock-resizer"
+      className={`dock-resizer${side === 'right' ? ' right' : ''}`}
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
@@ -55,7 +55,7 @@ export function PanelResizer({ width, onChange, label = 'Resize the item panel' 
       onPointerDown={start}
       onDoubleClick={() => onChange(PANEL_DEFAULT)}
       onKeyDown={(e) => {
-        const step = e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0
+        const step = (e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0) * (side === 'left' ? 1 : -1)
         if (!step) return
         e.preventDefault()
         onChange(clampPanel(width + step))

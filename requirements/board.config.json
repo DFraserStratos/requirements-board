@@ -89,5 +89,34 @@
         "message": "an \"our reading\" marker"
       }
     ]
+  },
+  "sizing": {
+    "hoursPerDay": 8,
+    "tshirt": [
+      {
+        "label": "XS",
+        "days": 0.5
+      },
+      {
+        "label": "S",
+        "days": 1
+      },
+      {
+        "label": "M",
+        "days": 3
+      },
+      {
+        "label": "L",
+        "days": 5
+      },
+      {
+        "label": "XL",
+        "days": 10
+      },
+      {
+        "label": "XXL",
+        "days": 20
+      }
+    ]
   }
 }

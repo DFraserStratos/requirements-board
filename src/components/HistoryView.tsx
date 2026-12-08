@@ -202,6 +202,12 @@ export function ChangeRow({ change: c, index, firstLane }: { change: FieldChange
           <span className="hist-field">Lane</span> {(c.from as string | null) ?? firstLane} to {(c.to as string | null) ?? firstLane}
         </p>
       )
+    case 'size':
+      return (
+        <p className="hist-row">
+          <span className="hist-field">Size</span> {c.from === null ? <>set to {String(c.to)}</> : c.to === null ? <>{String(c.from)} cleared</> : <>{String(c.from)} to {String(c.to)}</>}
+        </p>
+      )
     case 'order':
       return <p className="hist-row quiet">Reordered among its siblings</p>
     case 'position':

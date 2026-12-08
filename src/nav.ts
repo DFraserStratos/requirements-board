@@ -18,6 +18,9 @@ let leaveGuard: ((go: () => void) => void) | null = null
 export function setLeaveGuard(guard: typeof leaveGuard) {
   leaveGuard = guard
 }
+/** Views that dock the item panel beside them rather than opening it as a modal; a question opens over the panel without closing it. */
+export const docksItem = (pathname: string) => pathname === '/board' || pathname === '/sizing'
+
 export const guarded = (go: () => void) => (leaveGuard && !document.querySelector('.scrim') ? leaveGuard(go) : go())
 
 /**
@@ -36,7 +39,7 @@ export function useOpen() {
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
-  const onBoard = location.pathname === '/board'
+  const docked = docksItem(location.pathname)
 
   const withParams = useCallback(
     (patch: Record<string, string | null>, pathname = location.pathname, replace = false) => {
@@ -53,7 +56,7 @@ export function useOpen() {
 
   return {
     item: (id: string, opts?: { edit?: boolean; replace?: boolean }) => withParams({ item: id, question: null, edit: opts?.edit ? id : null }, location.pathname, opts?.replace),
-    question: (id: string, opts?: { edit?: boolean }) => withParams({ question: id, item: onBoard ? params.get('item') : null, edit: opts?.edit ? id : null }),
+    question: (id: string, opts?: { edit?: boolean }) => withParams({ question: id, item: docked ? params.get('item') : null, edit: opts?.edit ? id : null }),
     /** Closes the top sheet: a question over the board's item panel leaves the panel open. */
     close: () => withParams(params.has('question') ? { question: null, edit: null } : { item: null, edit: null }),
     showOnBoard: (id: string) => withParams({ item: id, question: null, edit: null, focus: id }, '/board'),
@@ -94,7 +97,7 @@ export function useOpenRecord() {
     }
     return {
       item: (id: string) => go(() => ({ item: id, question: null, edit: null })),
-      question: (id: string) => go((params, pathname) => ({ question: id, item: pathname === '/board' ? params.get('item') : null, edit: null })),
+      question: (id: string) => go((params, pathname) => ({ question: id, item: docksItem(pathname) ? params.get('item') : null, edit: null })),
       artifact: (id: string, region?: string | null) => navigator.push({ pathname: `/artifacts/${encodeURIComponent(id)}`, search: region ? `?region=${encodeURIComponent(region)}` : '' }),
     }
   }, [navigator])

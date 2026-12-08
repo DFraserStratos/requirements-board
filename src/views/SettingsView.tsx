@@ -23,6 +23,7 @@ import {
   type StatusRole,
 } from '../../shared/statuses.ts'
 import { useCatalogue, useConfig, useIndex } from '../store.ts'
+import { tshirtProblem, type SizingConfig, type TshirtSize } from '../../shared/sizing.ts'
 
 /**
  * The project's settings that live in `board.config.json` and are safe to edit here: the project's
@@ -43,6 +44,7 @@ export function SettingsView() {
         <ProjectSection />
         <VoiceSection />
         <ComponentSection />
+        <SizingSection />
         <StatusSection kind="item" title="Item statuses" />
         <StatusSection kind="question" title="Question statuses" />
         <ChecksSection />
@@ -534,6 +536,102 @@ function ComponentSection() {
       <SaveBar dirty={s.dirty} blocked={problems.length > 0 || unlisted.length > 0 || s.conflict} busy={s.busy} onDiscard={s.discard} onSave={() => void s.save(list)}>
         <button type="button" className="btn ghost" onClick={() => s.setForm((rs) => [...rs, { name: '' }])}>
           <Plus size={15} /> Add component
+        </button>
+      </SaveBar>
+    </section>
+  )
+}
+
+type SizingForm = { hoursPerDay: string; rows: { label: string; days: string }[] }
+const sizingFormOf = (s: SizingConfig): SizingForm => ({ hoursPerDay: String(s.hoursPerDay), rows: s.tshirt.map((t) => ({ label: t.label, days: String(t.days) })) })
+const sizingNorm = (f: SizingForm) => ({ hoursPerDay: Number(f.hoursPerDay), tshirt: f.rows.map((r) => ({ label: r.label.trim(), days: Number(r.days) })) })
+const sizingFrom = (data: unknown): SizingForm => sizingFormOf((data ?? { hoursPerDay: 8, tshirt: [] }) as SizingConfig)
+
+/** What the Sizing tab converts with: the length of a working day, and what each T-shirt size counts as. */
+function SizingSection() {
+  const config = useConfig()
+  const s = useSection('sizing', sizingFormOf(config.sizing), sizingNorm, sizingFrom)
+  const form = s.form
+  const value = sizingNorm(form)
+  const problems: string[] = []
+  if (!(value.hoursPerDay > 0 && value.hoursPerDay <= 24)) problems.push('A working day is from 1 to 24 hours')
+  if (!value.tshirt.length) problems.push('List at least one T-shirt size')
+  value.tshirt.forEach((t, i) => {
+    const p = tshirtProblem(t, value.tshirt.slice(0, i) as TshirtSize[])
+    if (p) problems.push(p.charAt(0).toUpperCase() + p.slice(1))
+  })
+  const setRow = (i: number, patch: Partial<SizingForm['rows'][number]>) => s.setForm((f) => ({ ...f, rows: f.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }))
+  const state = config.sectionState?.sizing
+  if (state?.state === 'damaged') {
+    return (
+      <section className="settings-section" aria-label="Sizing">
+        <h2 className="group-head">Sizing</h2>
+        <LockedBanner what="Sizing" problems={state.problems} />
+      </section>
+    )
+  }
+  return (
+    <section className="settings-section" aria-label="Sizing">
+      <h2 className="group-head">Sizing</h2>
+      <p className="settings-intro">What the Sizing tab adds up with. A size is saved as it was entered, so changing these changes no card, only what T-shirt sizes and hours count as in a total.</p>
+      <div className="settings-fields sizing-fields">
+        <label>
+          <span>Hours in a working day</span>
+          <input className="input" inputMode="decimal" value={form.hoursPerDay} onChange={(e) => s.setForm((f) => ({ ...f, hoursPerDay: e.target.value }))} />
+          <small>Converts hours to days in a total.</small>
+        </label>
+      </div>
+      <div className="status-table sizing-table" role="table" aria-label="T-shirt sizes">
+        <div className="status-tr status-th" role="row">
+          <span role="columnheader">Size</span>
+          <span role="columnheader">Counts as, in days</span>
+          <span role="columnheader" className="sr-only">
+            Order and remove
+          </span>
+        </div>
+        {form.rows.map((r, i) => (
+          <div key={i} className="status-tr" role="row">
+            <span role="cell">
+              <input className="input mono" value={r.label} maxLength={6} placeholder="M" aria-label={`Label of size ${i + 1}`} onChange={(e) => setRow(i, { label: e.target.value.toUpperCase() })} />
+            </span>
+            <span role="cell">
+              <input className="input" inputMode="decimal" value={r.days} aria-label={`Days for ${r.label || `size ${i + 1}`}`} onChange={(e) => setRow(i, { days: e.target.value })} />
+            </span>
+            <span role="cell" className="status-tools">
+              <button type="button" className="btn icon ghost sm" disabled={i === 0} aria-label="Move up" onClick={() => s.setForm((f) => ({ ...f, rows: f.rows.map((x, j) => (j === i - 1 ? f.rows[i]! : j === i ? f.rows[i - 1]! : x)) }))}>
+                <ArrowUp size={14} />
+              </button>
+              <button type="button" className="btn icon ghost sm danger" aria-label="Remove" onClick={() => s.setForm((f) => ({ ...f, rows: f.rows.filter((_, j) => j !== i) }))}>
+                <Trash2 size={14} />
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
+      {s.dirty && problems.length > 0 && (
+        <ul className="banner error settings-problems">
+          {[...new Set(problems)].map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {s.conflict && (
+        <ConflictBanner
+          what="Sizing"
+          onLoadTheirs={s.loadTheirs}
+          onKeepMine={() =>
+            s.keepMine((b, m, t) => {
+              const r = mergeFields(b, m, t)
+              return { value: r.merged, note: mergeNote(r.clashes.map((f) => (f === 'rows' ? 'the T-shirt sizes' : 'the working day')), []) }
+            })
+          }
+        />
+      )}
+      <Notice text={s.notice} />
+      {s.error && <div className="banner error" role="alert">{s.error}</div>}
+      <SaveBar dirty={s.dirty} blocked={problems.length > 0 || s.conflict} busy={s.busy} onDiscard={s.discard} onSave={() => void s.save(value)}>
+        <button type="button" className="btn ghost" onClick={() => s.setForm((f) => ({ ...f, rows: [...f.rows, { label: '', days: '' }] }))}>
+          <Plus size={15} /> Add size
         </button>
       </SaveBar>
     </section>

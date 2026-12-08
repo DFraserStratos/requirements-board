@@ -46,6 +46,7 @@ sources:
   - "Q&A 2026-09-24 #7"
 order: 1
 swimlane: MVP
+size: 3d
 related:
   - US-01.2.1
 images: []
@@ -79,6 +80,7 @@ About 85 x 120 x 2 = 20,000 Pick List records at current warehouse count.
 | `sources` | Where it came from, as an **ordered list, oldest origin first**. RFP entries come first, one per page, as `"RFP p.<printed page> · <Section> › <subheading>"` (the page number from the PDF footer, the subheading as the RFP words it). Later inputs follow in date order: `"Notes 2026-10-02 · stakeholder workshop #3"` (a file in `notes/`, at a numbered point), `"Q&A 2026-09-24 #n"`, a diagram, data files. Quote each entry. An empty list means the origin is unknown: `check` warns, and a `missing-source` outstanding item should affect the item. Each source opens the artifact spot it cites (see Sources below); one that looks like a citation but resolves to nothing is a `check` warning. |
 | `order` | Sort position among siblings (1-based). Gaps are fine. The board's Mapped mode rewrites it when a card is dragged: the destination siblings are renumbered 1..n, the ones left behind keep their gaps. |
 | `swimlane` | Stories only, optional: the name of the Mapped board's swim lane the story sits in (MVP, Phase 2, Out of scope, or any label). It must be one of `lanes` in `board-layout.json` (`check` warns otherwise). Omitted means the first lane (Unassigned unless renamed via `firstLane`). Independent of `status` and of the parent: a story keeps its feature whatever lane it is in. Renaming a lane on the board rewrites every story in it. |
+| `size` | Optional, any item: the team's estimate, as entered on the Sizing tab. Hours (`6h`), days (`3d`, `0.5d`) or one of the T-shirt labels in `sizing` in `board.config.json` (`M`). One living value: earlier ones are in the card's History. A size is the item's own; nothing adds up into it. One that can't be read is a `check` warning and is left out of totals. `npm run snapshot` leaves sizes out unless run with `--with-sizes`. Omitted when not sized. |
 | `related` | Optional: items this one is related to, by ID (epics, features, stories; never an `OQ-nn`). A relation is **stored on one side only** and the board shows it on both cards, so list it on whichever card you are editing and never on both (`check` warns). Omitted when empty. For couplings the text doesn't name (a setting and the rule that reads it, a UI story and its engine story, the step before or after); a card the text already links to needs no entry. See Links below. |
 | `artifacts` | Optional: artifacts this item points at, as `AR-nn` (the whole artifact) or `AR-nn#spot` (a highlighted spot in it: a named region, a step of a stepped diagram, a PDF page `p27`, a Markdown heading slug, or a line range `L27-33`). Shown on the item's sheet under Artifacts, and on the artifact's Linked tab. Each must exist (`check` errors otherwise); linking to a Retired artifact warns. Agents add these; the board keeps them on every save. Omitted when empty. See Artifact file below. |
 | `images` | Screenshots, each `{src: assets/US-01.1.1/dashboard.png, viewport: desktop, app: web, caption: Dashboard}`. `viewport` is `desktop` or `mobile`; `app` (optional) is one of the `screenshotApps` keys in `board.config.json` and groups the board's gallery; a shot's `viewport` should match its app's. `src` must be under `assets/` and the file must exist. Files named `assets/<ID>/<app>-<name>[-<state>].png` are written by the board's capture runner (`scripts/capture.ts`) and replaced on each run; any other image is kept. |
@@ -418,9 +420,14 @@ Every field is optional; with no file the board runs on neutral defaults.
   ],
   "questionKinds": { "missing-source": { "help": "..." } },
   "capture": { "recipes": "capture/recipes", "report": "capture/REPORT.md", "steps": "capture/steps.ts", "apps": { "web": { "url": "http://localhost:3000", "setupRoute": "/", "hideCss": "" } } },
-  "voice": { "descriptionWarnings": [{ "pattern": "\\bour reading\\b", "flags": "i", "message": "an \"our reading\" marker" }] }
+  "voice": { "descriptionWarnings": [{ "pattern": "\\bour reading\\b", "flags": "i", "message": "an \"our reading\" marker" }] },
+  "sizing": { "hoursPerDay": 8, "tshirt": [{ "label": "S", "days": 1 }, { "label": "M", "days": 3 }, { "label": "L", "days": 5 }] }
 }
 ```
+
+`sizing` (optional) is what the Sizing tab converts with: `hoursPerDay` (1 to 24, default 8) and
+`tshirt`, the T-shirt sizes smallest first, each a `label` (up to 6 letters, unique) and the `days` it
+counts as in a total (default XS ½, S 1, M 3, L 5, XL 10, XXL 20). Settings edits it.
 
 `project.name` shows beside the board's name (always "Requirements board") in the masthead and the
 browser tab; `project.accent` (optional, `#rrggbb`) fills the board's mark and the tab icon, so boards for different projects tell apart. Dates and times are always New Zealand English. `components` and `screenshotApps` are the lists the check
@@ -479,7 +486,7 @@ every artifact's sidecar is well formed, its file exists and reads as its format
 anchors match (a text, a simple selector, a node, a quote, a heading) and its box and page lie inside the
 artifact, an item's `artifacts` and any `AR-` link name an artifact and spot that exist,
 every `cited_as` entry is well formed and claimed once, and (as warnings) a source that looks like a
-citation resolves to an artifact spot that exists (Sources above), a `swimlane` sits only on a story and names a lane in `board-layout.json`; a
+citation resolves to an artifact spot that exists (Sources above), a `swimlane` sits only on a story and names a lane in `board-layout.json`; a `size` reads as hours, days or a T-shirt label; a
 relation listed on both cards or twice; a link or relation to a retired item; a bare ID, or a link
 to a question, that names nothing (questions can be deleted, so this never blocks a delete). The board refuses a save that would add
 an error. A file that fails to parse, or whose `id:` differs from its file name, is left out of the board and

@@ -27,7 +27,7 @@ import { RiseEdge } from '../board/RiseEdge.tsx'
 import { wheelGestures } from '../board/trackpad.ts'
 import { AddNode, LaneNode, MarkerNode, type AddNodeType, type LaneNodeType, type MarkerNodeType } from '../board/LaneNode.tsx'
 import { dragHold, dragLayout, dropTarget, LANE_HEAD, LANE_MARGIN, laneKey, mappedLayout, type MappedLayout, type MappedOptions } from '../board/mappedLayout.ts'
-import { boundsOf, clampViewport, panExtent, type Bounds } from '../board/panLimits.ts'
+import { boundsOf, clampViewport, openingViewport, panExtent, type Bounds } from '../board/panLimits.ts'
 import { walkStep, type WalkKey } from '../board/walk.ts'
 import { Glyph, StatusLabel } from '../components/bits.tsx'
 import { PanelResizer, readPanel, writePanel } from '../components/PanelResizer.tsx'
@@ -55,7 +55,8 @@ const PANEL_KEY = 'requirements-board:panel-width'
 /** The panel never gets narrower than this (styles.css `.dock` min-width). */
 const DOCK_MIN = 380
 /** Clear the floating toolbar and legend when fitting the whole map. */
-const FIT = { padding: { top: '84px', bottom: '64px', left: '24px', right: '24px' }, maxZoom: 0.6 } as const
+const FIT_PAD = { top: 84, bottom: 64, left: 24, right: 24 }
+const FIT = { padding: { top: `${FIT_PAD.top}px`, bottom: `${FIT_PAD.bottom}px`, left: `${FIT_PAD.left}px`, right: `${FIT_PAD.right}px` }, maxZoom: 0.6 } as const
 /** The zoom an arrow-key step or an opened search hit lands at, or closer if the board is already closer in. */
 const WALK_ZOOM = 0.9
 /** What, inside the canvas, does its own job with Enter and the arrow keys: the board never walks from it (FINDINGS R-115). */
@@ -117,7 +118,6 @@ function Board({ mode }: { mode: BoardMode }) {
   const selected = open.params.get('item')
   const [panelW, setPanelW] = useState(() => readPanel(PANEL_KEY))
   const [initialViewport] = useState(() => readViewport(mode))
-  const [zoomClass, setZoomClass] = useState(() => zoomBand(initialViewport?.zoom ?? 0.4))
   const [showFilters, setShowFilters] = useState(false)
   const [askTidy, setAskTidy] = useState(false)
   const [hitCursor, setHitCursor] = useState(-1)
@@ -326,6 +326,16 @@ function Board({ mode }: { mode: BoardMode }) {
     [map, nodes],
   )
   limitsRef.current = { bounds, dock: dockPx }
+  // With no saved viewport, open where a first-time reader can read the cards: fitted whole if that is
+  // readable, else close in at the map's top-left (`openingViewport`). Decided once, from the window,
+  // since the pane is not measured yet; the saved viewport takes over from the first move.
+  const [opening] = useState(() =>
+    initialViewport || !bounds
+      ? undefined
+      : openingViewport(bounds, { w: window.innerWidth, h: window.innerHeight, dock: selected ? Math.max(DOCK_MIN, (window.innerWidth * panelW) / 100) : 0 }, FIT_PAD),
+  )
+  const startViewport = initialViewport ?? (opening === 'fit' ? undefined : opening)
+  const [zoomClass, setZoomClass] = useState(() => zoomBand(startViewport?.zoom ?? 0.4))
 
   // Mapped draws no connectors except the open card's lineage, and none mid-drag (the map is reflowing).
   const edges = useMemo(() => (!mapped ? buildEdges(graph) : lineage && !previewing ? buildEdges(graph, { mapped: true }) : []), [mapped, graph, lineage, previewing])
@@ -529,8 +539,8 @@ function Board({ mode }: { mode: BoardMode }) {
           onNodeDragStop={SNAPSHOT ? undefined : onNodeDragStop}
           onMove={(_, vp) => setZoomClass((z) => (zoomBand(vp.zoom) === z ? z : zoomBand(vp.zoom)))}
           onMoveEnd={(_, vp) => writeJson(VIEWPORT_KEY[mode], vp)}
-          defaultViewport={initialViewport}
-          fitView={!initialViewport}
+          defaultViewport={startViewport}
+          fitView={!startViewport}
           fitViewOptions={FIT}
           minZoom={MIN_ZOOM}
           maxZoom={MAX_ZOOM}
@@ -701,7 +711,7 @@ function mappedExtras(map: MappedLayout, index: Index, named: boolean, target: M
   const w = map.width + 2 * LANE_MARGIN
   for (const lane of map.lanes) {
     if (!lane.head) continue // the only lane, unnamed: no rule, a plain map
-    out.push({ id: `lane:${laneKey(lane.key)}`, type: 'lane', position: { x: -LANE_MARGIN, y: lane.y }, width: w, height: lane.h, data: { w, h: lane.h, stock: lane.stock }, zIndex: -1, ...fixed })
+    out.push({ id: `lane:${laneKey(lane.key)}`, type: 'lane', position: { x: -LANE_MARGIN, y: lane.y }, width: w, height: lane.h, data: { w, h: lane.h, stock: lane.stock }, zIndex: -3, ...fixed })
   }
   // A snapshot adds nothing: no "add a story" slots.
   for (const a of SNAPSHOT ? [] : map.adds) {
