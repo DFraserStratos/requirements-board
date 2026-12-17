@@ -38,7 +38,8 @@ The only repo-specific facts this skill uses; rewrite them when the board moves 
 
 - `svgkit.py`: palette, primitives and components (`Diagram`, `panel`, `heading`, `tree_section`,
   `tree_collapsed`, `tree_trunk`, `stacked_group`, `table_header`, `table_row`, `step`, `card`,
-  `chevron`, `down_arrow`, `pill`, `aside`, `bottom_bar`; `note` is the legacy yellow callout).
+  `chevron`, `down_arrow`, `pill`, `aside`, `bottom_bar`, `icon`, `end_cell`, `tool_row`,
+  `icon_key`; `note` is the legacy yellow callout). `ICONS` holds the generic line icons.
   Start new diagrams from this. `rect`, `panel`, `card`, `stacked_group`, `step`, `aside` and `note`
   take an optional `id=`: give every part a
   requirement might point at one (`id="stage-3"`), so its region's anchor is `#stage-3`. That `id`
@@ -268,6 +269,22 @@ Keep each colour to one meaning within a diagram. When things come in kinds, add
 - *Tree*: section boxes ticked off a trunk; the trunk starts above the first tick so the list
   implies a parent off-picture. Expand two or three sections, then collapsed grey rows with a `…`
   row, then the last few. A dashed peach connector can link a leaf to where it is used.
+- *Icons and end cells*: when a diagram shows what kind of thing each row or box is (a system, a
+  spreadsheet, paper, a wall), give it a coloured **end cell** rather than a stripe and a pill: the
+  row's left end, filled in its kind's colour, holds a generic icon with the product or medium
+  named under it ("Excel", "VisTab", "Paper"), and the rest of the row stays white for the title
+  and note (`tool_row`; a tall box draws `end_cell` itself with `top=` so the icon sits at the top).
+  The colour says the kind, the icon says what it is, the name says which one, all in one place.
+  - Icons come from `ICONS` (`core`, `app`, `sheet`, `cad`, `paper`, `pdf`, `board`, `photo`,
+    `drawing`, `folder`, `tablet`, `phone`, `schedule`): generic line drawings, never a product's
+    logo, so the diagram stays client-safe. Add one to `ICONS` (24-unit square, line style, no
+    fills but `fill="currentColor"` dots) rather than drawing one inline.
+  - One `KIND` colour per kind of thing, the same across a project's diagrams (for example green
+    a system or app, lavender a spreadsheet, rose paper, a wall, a folder or a file).
+  - Keep cells one width within a panel (86 to 96 for rows) so titles line up; a long name splits
+    at " · " onto two lines and the icon shrinks to fit.
+  - An unconfirmed row keeps its end cell, with a dashed grey outline and a dashed dividing line.
+  - The key repeats the cells (`icon_key`): one small cell per icon used, with what it means.
 - *Stacked group*: kind-coloured card with an offset shadow (reads as "one of many"), a solid
   stripe on the left, title left, a plain right-aligned note (when it is shown, who it is for) rather
   than another pill, white rows inside, caption below. Keep pills for row values; too many pills

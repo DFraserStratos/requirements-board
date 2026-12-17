@@ -11,6 +11,10 @@ Import it from a generator script:
     ...
     d.save("out.svg")
 
+Icons: `ICONS` holds generic line icons (spreadsheet, app, paper, board ...); `icon` draws one,
+`end_cell` and `tool_row` put one with its product name in a coloured cell at a row's left end,
+and `icon_key` draws the key for them.
+
 Every helper appends raw SVG to the diagram. Coordinates are absolute pixels. Nothing is measured
 for you: SVG cannot measure text, so render the PNG (render.mjs) and look at it.
 
@@ -56,6 +60,38 @@ KIND = {
 }
 
 PAD = 14   # minimum gap between a box's edge and anything inside it
+
+# ---- icons ----
+# Generic line icons, 24 units square, one per kind of thing a diagram shows (no product logos, so
+# a diagram stays client-safe; the product's name goes in the label beside the icon). Drawn with
+# `Diagram.icon` in a colour of your choice; `fill="currentColor"` marks the few filled dots.
+ICONS = {
+    "core": ['<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/>',
+             '<path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13"/>',
+             '<path d="M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>'],                  # core system, database
+    "app": ['<rect x="3" y="4" width="18" height="16" rx="2.5"/>', '<path d="M3 8.5h18"/>',
+            '<circle cx="6" cy="6.3" r=".6" fill="currentColor"/>', '<circle cx="8.2" cy="6.3" r=".6" fill="currentColor"/>',
+            '<path d="M7 12.5h6M7 16h10"/>'],                                                   # app or web tool
+    "sheet": ['<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>',
+              '<path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17M15 3.5v17"/>'],                         # spreadsheet
+    "cad": ['<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>', '<path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'],  # design software
+    "paper": ['<rect x="5" y="3" width="14" height="18" rx="2"/>', '<path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/>',
+              '<path d="M14.5 17.5l1.2 1.2 2.3-2.6"/>'],                                         # paper form
+    "pdf": ['<path d="M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>', '<path d="M14 3v5h5"/>',
+            '<path d="M8 13h8M8 16.5h6"/>'],                                                    # document or PDF
+    "board": ['<rect x="3" y="3.5" width="18" height="12.5" rx="1.5"/>', '<path d="M8 16l-2.5 5M16 16l2.5 5M12 16v2"/>',
+              '<path d="M6.5 7.5h5M6.5 10.5h8M6.5 13h3.5"/>'],                                   # wall or whiteboard
+    "photo": ['<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+              '<circle cx="12" cy="12.5" r="3.5"/>'],                                           # photos
+    "drawing": ['<path d="M4 20h16"/>', '<path d="M12 4l-5 14M12 4l5 14"/>', '<circle cx="12" cy="5" r="1.6"/>',
+                '<path d="M8.3 14h7.4"/>'],                                                     # drawings
+    "folder": ['<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],  # folder, shared files
+    "tablet": ['<rect x="5" y="3" width="14" height="18" rx="2.5"/>', '<path d="M10.5 18h3"/>',
+               '<path d="M8.5 7.5h7M8.5 10.5h5"/>'],                                            # tablet on the floor
+    "phone": ['<path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>'],  # phone or email
+    "schedule": ['<rect x="3.5" y="5" width="17" height="15.5" rx="2"/>', '<path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
+                 '<path d="M7 13h4M9 16.5h6"/>'],                                               # schedule, calendar
+}
 
 
 class Diagram:
@@ -224,6 +260,60 @@ class Diagram:
             spans.append(f'{sep} font-weight="800">{esc(label)}</tspan> {esc(rest)}')
         self.raw(f'<text x="{self.W / 2}" y="{y + 27}" font-size="19" fill="{INK}" text-anchor="middle">'
                  + "".join(spans) + "</text>")
+
+    # ---------- icons and end cells ----------
+    def icon(self, cx, cy, name, size=20, color=INK, sw=1.8):
+        """One of `ICONS`, centred on (cx, cy), `size` pixels square, drawn in `color`."""
+        k = size / 24
+        self.raw(f'<g transform="translate({cx - size / 2} {cy - size / 2}) scale({k})" color="{color}" '
+                 f'fill="none" stroke="currentColor" stroke-width="{sw}" stroke-linecap="round" '
+                 f'stroke-linejoin="round">' + "".join(ICONS[name]) + "</g>")
+
+    def end_cell(self, x, y, h, kind, icon, label=None, cell_w=86, r=8, top=None, dashed=False):
+        """The coloured left end of a row or box: says what kind of thing it is (colour and icon)
+        and which product or medium (the label, under the icon; a list for two lines, or "A · B",
+        which splits at the dot). `kind` is a `KIND` entry: the cell takes its tag fill, its stroke
+        for the dividing line and its tag text for the icon and label. The icon and label sit
+        centred in the cell, or from `top` down in a tall box. Returns the cell's right edge."""
+        fill, stroke, _, tf, tt = kind
+        self.raw(f'<path d="M{x + r} {y} H{x + cell_w} V{y + h} H{x + r} A{r} {r} 0 0 1 {x} {y + h - r} '
+                 f'V{y + r} A{r} {r} 0 0 1 {x + r} {y} z" fill="{tf}"/>')
+        da = ' stroke-dasharray="6 4"' if dashed else ""
+        self.raw(f'<path d="M{x + cell_w} {y} V{y + h}" stroke="{stroke}" stroke-width="1.2"{da}/>')
+        rows = [] if not label else (label if isinstance(label, (list, tuple)) else label.split(" · "))
+        isz = 20 if len(rows) < 2 else 16
+        block = isz + (6 + len(rows) * 13 if rows else 0)
+        y0 = (y + (h - block) / 2) if top is None else y + top
+        self.icon(x + cell_w / 2, y0 + isz / 2, icon, size=isz, color=tt)
+        for i, t in enumerate(rows):
+            self.text(x + cell_w / 2, y0 + isz + 15 + i * 13, t, size=11.5, weight=700, fill=tt, anchor="middle")
+        return x + cell_w
+
+    def tool_row(self, x, y, w, h, kind, icon, label, title, note=None, unconfirmed=False, cell_w=86, id=None):
+        """A white row whose coloured end cell (`end_cell`) shows what kind of thing it is and its
+        product, then a title and a muted note. Unconfirmed: a dashed grey outline and an italic
+        note. `id` names the row with its texts."""
+        with self.group(id=id):
+            self.rect(x, y, w, h, "#FFFFFF", r=8)
+            tx = self.end_cell(x, y, h, kind, icon, label, cell_w=cell_w, dashed=unconfirmed) + 14
+            if note:
+                self.text(tx, y + h / 2 - 3, title, size=15, weight=700)
+                self.text(tx, y + h / 2 + 15, note, size=12.5, fill=MUTED, style="italic" if unconfirmed else "")
+            else:
+                self.text(tx, y + h / 2 + 5, title, size=15, weight=700)
+            self.rect(x, y, w, h, "none", "#8E8E99" if unconfirmed else kind[1], r=8, sw=1.4,
+                      dash="6 4" if unconfirmed else None)
+
+    def icon_key(self, x, y, entries, col_w=180, pitch=34, cols=2, cell_w=40, h=26):
+        """A key for end cells: each entry (kind, icon, name) as a small coloured cell and its name,
+        in `cols` columns. Returns the bottom y."""
+        for i, (kind, icon, name) in enumerate(entries):
+            cx = x + (i % cols) * col_w
+            cy = y + (i // cols) * pitch
+            self.rect(cx, cy, cell_w, h, kind[3], kind[1], r=6, sw=1.2)
+            self.icon(cx + cell_w / 2, cy + h / 2, icon, size=16, color=kind[4])
+            self.text(cx + cell_w + 10, cy + h / 2 + 5, name, size=13.5)
+        return y + ((len(entries) + cols - 1) // cols) * pitch
 
     # ---------- tree (body section > subgroup > leaf) ----------
     def tree_section(self, y, title, subgroups, trunk_x=40, x=56, w=372, leaf_w=244):
