@@ -273,7 +273,8 @@ Keep each colour to one meaning within a diagram. When things come in kinds, add
   spreadsheet, paper, a wall), give it a coloured **end cell** rather than a stripe and a pill: the
   row's left end, filled in its kind's colour, holds a generic icon with the product or medium
   named under it ("Excel", "VisTab", "Paper"), and the rest of the row stays white for the title
-  and note (`tool_row`; a tall box draws `end_cell` itself with `top=` so the icon sits at the top).
+  and note (`tool_row`; a tall box draws `end_cell` itself). The icon and name sit centred in the
+  cell, top to bottom, however tall the box: never pinned to its top corner.
   The colour says the kind, the icon says what it is, the name says which one, all in one place.
   - Icons come from `ICONS` (`core`, `app`, `sheet`, `cad`, `paper`, `pdf`, `board`, `photo`,
     `drawing`, `folder`, `tablet`, `phone`, `schedule`): generic line drawings, never a product's

@@ -274,7 +274,8 @@ class Diagram:
         and which product or medium (the label, under the icon; a list for two lines, or "A · B",
         which splits at the dot). `kind` is a `KIND` entry: the cell takes its tag fill, its stroke
         for the dividing line and its tag text for the icon and label. The icon and label sit
-        centred in the cell, or from `top` down in a tall box. Returns the cell's right edge."""
+        centred in the cell, top to bottom, however tall the box (keep them centred: `top`, a
+        y offset to start from, is only for an unusual case). Returns the cell's right edge."""
         fill, stroke, _, tf, tt = kind
         self.raw(f'<path d="M{x + r} {y} H{x + cell_w} V{y + h} H{x + r} A{r} {r} 0 0 1 {x} {y + h - r} '
                  f'V{y + r} A{r} {r} 0 0 1 {x + r} {y} z" fill="{tf}"/>')
