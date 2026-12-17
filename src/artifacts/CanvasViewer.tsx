@@ -99,8 +99,8 @@ export interface CanvasViewerProps {
   /**
    * A stepped diagram whose view follows the steps (`step_view: follow`): the step's focus anchors
    * (`stepFocusAnchors`) and a key naming the step, '' for the whole drawing. On arriving at a step
-   * the view frames its focus unless that is already in view (`frameStep`); back to the whole
-   * drawing, it fits the whole. Null or absent: stepping leaves the view where it is.
+   * the view stays put while the whole drawing is on screen at a workable size, and otherwise
+   * centres the step's focus, on every step (`frameStep`); back to the whole drawing, it fits the whole. Null or absent: stepping leaves the view where it is.
    */
   follow?: { key: string; anchors: string[] } | null
 }
@@ -366,11 +366,11 @@ export function CanvasViewer({ content, region, focusKey, preview = null, dragPa
     let ms = EASE_MS
     const f = followRef.current
     if (!box && f?.key) {
-      // A followed step: framed when its focus is off screen, or on arriving from the whole drawing too small to read.
+      // A followed step: left alone while the whole drawing is on screen at a workable size; otherwise centred on every step.
       const svg = svgRef.current
       const focus = svg && f.anchors.length ? anchorsRect(svg, f.anchors) : null
       const from = first ? whole : camRef.current
-      const framed = focus && from ? frameStep(focus, from, pane, { enter: first || !(prev?.follow ?? '').slice(1), minZoom: lowest() }) : null
+      const framed = focus && from ? frameStep(focus, from, pane, { whole: bounds ?? undefined, minZoom: lowest() }) : null
       target = framed ? bounded(framed) : first ? whole : null
       ms = STEP_EASE_MS
     }

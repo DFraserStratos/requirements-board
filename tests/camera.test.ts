@@ -1,6 +1,6 @@
 /** The artifact canvas's camera maths (`src/artifacts/camera.ts`): framing a followed step. */
 import { describe, expect, it } from 'vitest'
-import { STEP_READABLE_SHARE, frameStep, type Camera } from '../src/artifacts/camera.ts'
+import { STEP_READABLE_SHARE, STEP_WHOLE_MIN_ZOOM, frameStep, type Camera } from '../src/artifacts/camera.ts'
 
 const pane = { w: 1000, h: 600 }
 const insets = { top: 50, right: 50, bottom: 50, left: 50 }
@@ -55,6 +55,38 @@ describe('frameStep', () => {
     // Near enough its framing already (a drawing that fits one screen): no move.
     const near = { zoom: STEP_READABLE_SHARE, x: -2000 * STEP_READABLE_SHARE + 200, y: 0 }
     expect(frameStep(box, near, pane, { insets, enter: true })).toBeNull()
+  })
+
+  describe('with the whole drawing known', () => {
+    // A square drawing 1000 by 600 and a long strip 7000 by 450; the step box sits in each.
+    const square = { x: 0, y: 0, w: 1000, h: 600 }
+    const strip = { x: 0, y: 0, w: 7000, h: 450 }
+    const step = { x: 3000, y: 50, w: 600, h: 350 }
+
+    it('keeps still while the whole drawing is on screen at a workable size', () => {
+      // The square fitted at 0.8: all on screen, big enough to work from.
+      expect(frameStep({ x: 100, y: 100, w: 300, h: 200 }, { zoom: 0.8, x: 100, y: 60 }, pane, { insets, whole: square })).toBeNull()
+      // Exactly at the threshold still counts.
+      expect(frameStep({ x: 100, y: 100, w: 300, h: 200 }, { zoom: STEP_WHOLE_MIN_ZOOM, x: 0, y: 0 }, pane, { insets, whole: square })).toBeNull()
+    })
+
+    it('frames a step when the whole drawing is on screen but too small to work from', () => {
+      // The strip fitted whole at about 0.14.
+      const cam = frameStep(step, { zoom: 0.14, x: 10, y: 260 }, pane, { insets, whole: strip })!
+      expect(cam).not.toBeNull()
+      expect(centre(at(cam, step))).toEqual({ x: 500, y: 300 })
+    })
+
+    it('recentres on every step once zoomed in, even when the step is already in view', () => {
+      // Zoomed in on the strip: the step is on screen, but off centre.
+      const cam0 = { zoom: 1, x: -2700, y: 0 }
+      expect(at(cam0, step).x).toBeGreaterThanOrEqual(50)
+      const cam = frameStep(step, cam0, pane, { insets, whole: strip })!
+      expect(cam.zoom).toBe(1)
+      expect(centre(at(cam, step))).toEqual({ x: 500, y: 300 })
+      // Already centred: no move.
+      expect(frameStep(step, cam, pane, { insets, whole: strip })).toBeNull()
+    })
   })
 
   it('never zooms out past the canvas\'s lowest zoom', () => {

@@ -1,6 +1,6 @@
 ---
 name: svg-diagram
-description: Make an explainer diagram as a hand-built SVG, saved as a requirements artifact with highlighted regions, in the board's house style (first drawn for a pair of pricing explainer diagrams) - soft rounded panels, pastel kind colours, a charcoal hero panel, nested trees, stacked cards with table columns, numbered steps, bracketed italic notes and a summary bar - and stepped diagrams, whose sidecar lists steps the board plays one at a time (each reveals and highlights more of the drawing, with a caption and running balances). Use when the user asks for a new diagram, infographic, explainer image or SVG "in the same look", for a stepped, step-through or animated diagram of a flow that unfolds, or to revise one of the existing diagrams.
+description: Make an explainer diagram as a hand-built SVG, saved as a requirements artifact with highlighted regions, in the board's house style (first drawn for a pair of pricing explainer diagrams) - soft rounded panels, pastel kind colours, a charcoal hero panel, nested trees, stacked cards with table columns, numbered steps, bracketed italic notes and a summary bar, or an end-to-end strip that lays one job's whole journey along a single long, narrow line - and stepped diagrams, whose sidecar lists steps the board plays one at a time (each reveals and highlights more of the drawing, with a caption and running balances). Use when the user asks for a new diagram, infographic, explainer image or SVG "in the same look", for a stepped, step-through or animated diagram of a flow that unfolds, or to revise one of the existing diagrams.
 argument-hint: "<what the diagram should explain, who it is for, where to save it>"
 ---
 
@@ -13,8 +13,10 @@ Artifacts tab shows them, the spot in a red box). The reference diagrams for the
 under "This repo"; `examples/the-requirements-loop.py` is the kit's own, a project-neutral example
 (the starter catalogue's loop diagram): six numbered step cards in a ring round a charcoal hero
 panel, chevrons between them, dashed side-input cards, a bracketed note and a summary bar; its
-sidecar's `steps` make it the kit's stepped example too. The artifact format is under Artifact file
-in `REQ/SCHEMA.md`.
+sidecar's `steps` make it the kit's stepped example too. `examples/end-to-end-strip.py` is the
+other shape, an end-to-end strip (a purchase request's journey): one piece of work's whole journey
+on a single long, narrow line (see *End-to-end strip* under Recurring patterns). The artifact format
+is under Artifact file in `REQ/SCHEMA.md`.
 
 ## This repo
 
@@ -28,8 +30,9 @@ The only repo-specific facts this skill uses; rewrite them when the board moves 
   newer one first on `PATH`.
 - Reference diagrams: `REQ/artifacts/files/AR-01.svg` (The requirements loop, from the starter
   catalogue), generator `examples/the-requirements-loop.py`; its sidecar `REQ/artifacts/AR-01.md`
-  shows what regions and steps look like (it is a stepped diagram). Add this project's own
-  diagrams here as they are drawn.
+  shows what regions and steps look like (it is a stepped diagram). The generator
+  `examples/end-to-end-strip.py` is an end-to-end strip. Add this project's own diagrams here as
+  they are drawn.
 
 ## Files in this skill
 
@@ -44,8 +47,9 @@ The only repo-specific facts this skill uses; rewrite them when the board moves 
 - `render.mjs`: SVG to PNG at the SVG's own size. `node BOARD/agent/skills/svg-diagram/render.mjs <in.svg> [out.png]`
 - The board's `artifact:steps` script: screenshots a stepped diagram in the running board, the
   whole drawing and then each step (see Stepped diagrams).
-- `examples/`: the generators of the reference diagrams. `the-requirements-loop.py` imports
-  `svgkit`; older ones may carry their own copies of the helpers. Read them for layout patterns,
+- `examples/`: the generators of the reference diagrams. `the-requirements-loop.py` (a loop round
+  a hero panel) and `end-to-end-strip.py` (an end-to-end strip) import `svgkit`; older ones may
+  carry their own copies of the helpers. Read them for layout patterns,
   coordinates and copy, and keep them runnable (`python3 examples/<name>.py <out.svg>`).
 
 ## Workflow
@@ -201,9 +205,12 @@ static diagram is better. Numbered parts alone are no reason to step a picture.
 6. **Choose the view: `fixed` or `follow`.** A diagram that fits on one screen stays `fixed` (the
    default: leave `step_view` out), so the view never moves as it steps. A wide flow that does not
    fit one screen (a long left-to-right strip) sets `step_view: follow` in the sidecar, beside
-   `steps`: the board then frames each step's focus as the reader arrives, when it is not already in
-   view. The focus is what the step highlights (else what it reveals) plus both ends of its moves,
-   so keep each step's highlight compact, and its moves short: the view frames all of it, and a
+   `steps`. With `follow`, the view stays put while the whole drawing is on screen at a workable size
+   (at least 30% of its own size), and otherwise centres each step's focus as the reader arrives, on
+   every step, so a zoomed-in reader is carried along the strip. A square diagram can set `follow`
+   too: fitted whole it keeps still, and only follows once the reader zooms in. The focus is what
+   the step highlights (else what it reveals) plus both ends of its moves, so keep each step's
+   highlight compact, and its moves short: the view frames all of it, and a
    focus spread across the strip can only be framed small.
 7. **Regions still work**, and should mark the standing parts (each account, panel or ledger), so a
    requirement can point at them whatever step is showing.
@@ -272,6 +279,25 @@ Keep each colour to one meaning within a diagram. When things come in kinds, add
   lines of muted text for explain steps.
 - *Flow*: equal stage cards left to right with `chevron`s in the gaps, a running example carried
   through every stage, then a full-width worked-examples table.
+- *End-to-end strip*: one piece of work's whole journey, start to finish, on a single long, narrow
+  line, read left to right with no row breaks (`examples/end-to-end-strip.py`). Use it when the
+  reader should follow a job, order or case through every hand-off and see the whole chain at
+  once; use a grid of stage cards instead when each stage needs a lot of text. Its parts:
+  - stage panels (`BLUE` / `BLUE_S`), titled for what happens there, with who does it in a muted
+    line under the title; panels are only as wide as their cards;
+  - white step cards (title only, centred) on one blue spine that runs the length of the strip,
+    with a `chevron` in every gap, between cards and between panels;
+  - under each card, a short tick, then a muted note of two to four centred lines, then the tools or
+    records it uses as pills (one colour per kind, shown in a key top-left), then an optional
+    marker pill for the point the diagram is making (rework, "keyed again", a manual step);
+  - a point still to confirm: a dashed card, with its bracketed italic note under the card's own
+    note; the key carries a dashed "Not yet confirmed" swatch;
+  - every panel a group (`#stage`) and every card a group (`#step`), so regions can mark a stage or
+    a step; no bottom bar (a bar centred under a strip this long is off screen at every step).
+  Step it one stage at a time (each step shows and highlights one panel) with `step_view: follow`:
+  fitted whole it is too small to read, so the board frames each stage and carries the reader
+  along. The canvas comes out several thousand pixels wide and a few hundred high; that is the
+  point, so never wrap it onto a second row.
 - *Bottom bar*: one sentence that sums the diagram up, `Label:` bold, parts joined by `·`.
 - *Note (aside)*: **every note uses `aside`**: an open square bracket with muted italic text
   beside it, no box and no fill (a "good to know", a caveat, something that may happen). Never a

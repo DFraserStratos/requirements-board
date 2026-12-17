@@ -4,7 +4,8 @@
  * it brings that into view inside the red box, and says so when the spot can't be found. A
  * stepped diagram also gets its step bar, and a step as the spot shows the drawing at that step
  * (no red box). The view stays where it is as the steps change, unless the sidecar asks it to
- * follow them (`step_view: follow`): then each step is framed when it is not already in view.
+ * follow them (`step_view: follow`): then, unless the whole drawing is on screen at a workable size,
+ * each step is centred as the reader arrives.
  */
 import { AlertTriangle, ChevronDown, ChevronUp, Maximize2, Minimize2, Search, X } from 'lucide-react'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'

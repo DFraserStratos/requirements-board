@@ -2,6 +2,11 @@
 
 Bump `version` in `package.json` and add an entry here before each kit export.
 
+## Unreleased · 2026-12-18
+
+- **A followed step keeps still when the whole drawing is workable.** In a stepped diagram with `step_view: follow`, the view now stays put while the whole drawing is on screen at 30% of its own size or more (`STEP_WHOLE_MIN_ZOOM`), so a diagram that fits one screen steps without moving. Otherwise each step's focus is centred on every step, not only when it is off screen, so a zoomed-in reader is carried along a long strip. A step already centred does not move. The rule is `frameStep` in `src/artifacts/camera.ts`, which now takes the drawing's bounds (`whole`); without them it keeps the old rule.
+- **End-to-end strips in the svg-diagram skill.** A new recurring pattern, *End-to-end strip*: one job's whole journey on a single long, narrow line, with stage panels, step cards on one spine, a note, tools and an optional marker under each card, dashed cards for points to confirm, stepped a stage at a time with `step_view: follow`. Its neutral example is `agent/skills/svg-diagram/examples/end-to-end-strip.py` (a purchase request's journey).
+
 ## 1.32.0 · 2026-12-08
 
 - **Sizing.** A new **Sizing** tab for sizing together on a shared screen: the Outline's list with a size column, the card docked on the right with a size pad, and a running total under the list. Pick the level (epics, features or stories), the unit (hours, days or T-shirt) and a lane, which only hides rows. A pick saves at once and never moves on; `j` and `k`, or Back and Next, move between items at the level, and `1` to `9` pick a size. The total adds the sizes at the picked level for the rows shown; parent rows show their sized children's subtotal; with every lane shown, each lane has its own total. Large text zooms the page for a projector.

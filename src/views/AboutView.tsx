@@ -473,7 +473,7 @@ function Anatomy() {
           </p>
           <p>
             A diagram that fits on one screen keeps its view still as it steps. A wide flow that does not fit one screen can be set to follow its steps (<code>step_view: follow</code> in its
-            sidecar): each step is framed as you arrive at it, close enough to read, unless it is already in view, and its moves fly once the view settles. Pan and zoom freely; Whole drawing fits
+            sidecar). Then, while the whole drawing is on screen at a size you can work from, the view keeps still; otherwise each step is centred as you arrive at it, close enough to read, and its moves fly once the view settles. Pan and zoom freely; Whole drawing fits
             it all again.
           </p>
           <ul className="about-statuses">
