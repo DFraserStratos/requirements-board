@@ -38,7 +38,7 @@ The only repo-specific facts this skill uses; rewrite them when the board moves 
 
 - `svgkit.py`: palette, primitives and components (`Diagram`, `panel`, `heading`, `tree_section`,
   `tree_collapsed`, `tree_trunk`, `stacked_group`, `table_header`, `table_row`, `step`, `card`,
-  `chevron`, `down_arrow`, `pill`, `aside`, `bottom_bar`, `icon`, `end_cell`, `tool_row`,
+  `chevron`, `down_arrow`, `pill`, `aside`, `bottom_bar`, `icon`, `end_cell`, `tool_row`, `hero_box`,
   `icon_key`; `note` is the legacy yellow callout). `ICONS` holds the generic line icons.
   Start new diagrams from this. `rect`, `panel`, `card`, `stacked_group`, `step`, `aside` and `note`
   take an optional `id=`: give every part a
@@ -286,6 +286,10 @@ Keep each colour to one meaning within a diagram. When things come in kinds, add
     at " · " onto two lines and the icon shrinks to fit.
   - An unconfirmed row keeps its end cell, with a dashed grey outline and a dashed dividing line.
   - The key repeats the cells (`icon_key`): one small cell per icon used, with what it means.
+  - The one main system (the system of record everything else feeds) is a charcoal hero box in
+    the same style (`hero_box`): a darker end cell with a large icon and what it is, the name top
+    left, and its modules as tiles in a grid, never a centred title over bullets. Draw it the same
+    way in every diagram of a project, so it reads as the same system wherever it appears.
 - *Stacked group*: kind-coloured card with an offset shadow (reads as "one of many"), a solid
   stripe on the left, title left, a plain right-aligned note (when it is shown, who it is for) rather
   than another pill, white rows inside, caption below. Keep pills for row values; too many pills

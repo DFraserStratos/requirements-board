@@ -305,6 +305,46 @@ class Diagram:
             self.rect(x, y, w, h, "none", "#8E8E99" if unconfirmed else kind[1], r=8, sw=1.4,
                       dash="6 4" if unconfirmed else None)
 
+    def hero_box(self, x, y, w, h, title, modules, subtitle=None, note=None, icon="core",
+                 label="Core · system", cell_w=104, cols=2, tile_h=52, gap=14, pad=24, head_h=74):
+        """The charcoal hero box for the one main system on a landscape diagram (the system of
+        record that everything else feeds), in the end-cell style: a darker end cell with a large
+        icon and what it is (`label`, split at " · "), the title top left (`subtitle` beside it),
+        and its modules as tiles in a `cols`-column grid, centred in the space under the heading.
+        A module is a name, or (name, one muted line). `note`: an italic line along the bottom.
+        Wrap it in `with d.group(id=...)` to name it with its texts."""
+        r, edge, cell = 14, "#4A4A50", "#1E1E21"
+        self.rect(x, y, w, h, CHAR, r=r)
+        self.raw(f'<path d="M{x + r} {y} H{x + cell_w} V{y + h} H{x + r} A{r} {r} 0 0 1 {x} {y + h - r} '
+                 f'V{y + r} A{r} {r} 0 0 1 {x + r} {y} z" fill="{cell}"/>')
+        self.raw(f'<path d="M{x + cell_w} {y} V{y + h}" stroke="{edge}" stroke-width="1.2"/>')
+        rows = label.split(" · ") if label else []
+        block = 34 + (10 + len(rows) * 16 if rows else 0)
+        y0 = y + (h - block) / 2
+        self.icon(x + cell_w / 2, y0 + 17, icon, size=34, color="#FFFFFF", sw=1.6)
+        for i, t in enumerate(rows):
+            self.text(x + cell_w / 2, y0 + 58 + i * 16, t, size=13, weight=700, fill=LIGHT, anchor="middle")
+        tx = x + cell_w + pad
+        self.text(tx, y + 46, title, size=30, weight=800, fill="#FFFFFF")
+        if subtitle:
+            self.text(tx + len(title) * 16 + 16, y + 45, subtitle, size=14, fill=LIGHT)
+        tw = (x + w - pad - tx - gap * (cols - 1)) / cols
+        nrows = (len(modules) + cols - 1) // cols
+        avail = h - head_h - (40 if note else pad)
+        gy = y + head_h + max(0, (avail - (nrows * tile_h + (nrows - 1) * gap)) / 2)
+        for i, m in enumerate(modules):
+            name, line = (m, None) if isinstance(m, str) else m
+            cx = tx + (i % cols) * (tw + gap)
+            cy = gy + (i // cols) * (tile_h + gap)
+            self.rect(cx, cy, tw, tile_h, "#3A3A3E", CHAR_S, r=8)
+            if line:
+                self.text(cx + 16, cy + tile_h / 2 - 3, name, size=15.5, weight=700, fill="#FFFFFF")
+                self.text(cx + 16, cy + tile_h / 2 + 15, line, size=12.5, fill=LIGHT)
+            else:
+                self.text(cx + 16, cy + tile_h / 2 + 6, name, size=16.5, weight=700, fill="#FFFFFF")
+        if note:
+            self.text(tx, y + h - 18, note, size=13, fill=LIGHT, style="italic")
+
     def icon_key(self, x, y, entries, col_w=180, pitch=34, cols=2, cell_w=40, h=26):
         """A key for end cells: each entry (kind, icon, name) as a small coloured cell and its name,
         in `cols` columns. Returns the bottom y."""
